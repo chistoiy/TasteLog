@@ -1,4 +1,5 @@
 import 'package:hive/hive.dart';
+import 'cooking_record.dart';
 
 part 'recipe.g.dart';
 
@@ -73,6 +74,9 @@ class Recipe extends HiveObject {
   @HiveField(15)
   int? estimatedTime;
 
+  @HiveField(16)
+  List<CookingRecord> cookingRecords;
+
   Recipe({
     required this.id,
     required this.name,
@@ -90,9 +94,11 @@ class Recipe extends HiveObject {
     this.coverIndex = 0,
     this.actualTime,
     this.estimatedTime,
+    List<CookingRecord>? cookingRecords,
   })  : images = images ?? [],
         tags = tags ?? [],
         timerHints = timerHints ?? [],
+        cookingRecords = cookingRecords ?? [],
         createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now();
 
@@ -125,6 +131,7 @@ class Recipe extends HiveObject {
     int? coverIndex,
     int? actualTime,
     int? estimatedTime,
+    List<CookingRecord>? cookingRecords,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -143,6 +150,10 @@ class Recipe extends HiveObject {
       coverIndex: coverIndex ?? this.coverIndex,
       actualTime: actualTime ?? this.actualTime,
       estimatedTime: estimatedTime ?? this.estimatedTime,
+      cookingRecords: cookingRecords ?? List.from(this.cookingRecords),
     );
   }
+
+  int get cookingCount =>
+      cookingRecords.length + (status == RecipeStatus.completed ? 1 : 0);
 }

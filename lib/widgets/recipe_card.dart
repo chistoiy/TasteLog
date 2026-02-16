@@ -9,12 +9,14 @@ class RecipeCard extends StatelessWidget {
   final Recipe recipe;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final VoidCallback? onCookingCountTap;
 
   const RecipeCard({
     super.key,
     required this.recipe,
     required this.onTap,
     required this.onDelete,
+    this.onCookingCountTap,
   });
 
   @override
@@ -112,14 +114,41 @@ class RecipeCard extends StatelessWidget {
                               vertical: 2.h,
                             ),
                             decoration: BoxDecoration(
-                              color: ThemeProvider.primaryColor.withOpacity(0.15),
+                              color: isDark
+                                  ? ThemeProvider.darkSurface
+                                  : ThemeProvider.lightSurface,
                               borderRadius: BorderRadius.circular(8.r),
+                              boxShadow: isDark
+                                  ? [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.3),
+                                        offset: const Offset(1, 1),
+                                        blurRadius: 3,
+                                      ),
+                                      BoxShadow(
+                                        color: Colors.white.withOpacity(0.05),
+                                        offset: const Offset(-1, -1),
+                                        blurRadius: 3,
+                                      ),
+                                    ]
+                                  : [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.1),
+                                        offset: const Offset(1, 1),
+                                        blurRadius: 3,
+                                      ),
+                                      BoxShadow(
+                                        color: Colors.white.withOpacity(0.8),
+                                        offset: const Offset(-1, -1),
+                                        blurRadius: 3,
+                                      ),
+                                    ],
                             ),
                             child: Text(
                               tag,
                               style: TextStyle(
                                 fontSize: 10.sp,
-                                color: ThemeProvider.primaryColor,
+                                color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
                               ),
                             ),
                           );
@@ -132,14 +161,14 @@ class RecipeCard extends StatelessWidget {
                           Icon(
                             Icons.timer_outlined,
                             size: 12.sp,
-                            color: ThemeProvider.primaryColor,
+                            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                           ),
                           SizedBox(width: 2.w),
                           Text(
                             '${recipe.cookingTime}分钟',
                             style: TextStyle(
                               fontSize: 11.sp,
-                              color: ThemeProvider.primaryColor,
+                              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                             ),
                           ),
                           SizedBox(width: 8.w),
@@ -159,6 +188,66 @@ class RecipeCard extends StatelessWidget {
                             ),
                           ),
                         ],
+                        const Spacer(),
+                        GestureDetector(
+                          onTap: onCookingCountTap,
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6.w,
+                              vertical: 2.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? ThemeProvider.darkSurface
+                                  : ThemeProvider.lightSurface,
+                              borderRadius: BorderRadius.circular(8.r),
+                              boxShadow: isDark
+                                  ? [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.3),
+                                        offset: const Offset(1, 1),
+                                        blurRadius: 3,
+                                      ),
+                                      BoxShadow(
+                                        color: Colors.white.withOpacity(0.05),
+                                        offset: const Offset(-1, -1),
+                                        blurRadius: 3,
+                                      ),
+                                    ]
+                                  : [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.1),
+                                        offset: const Offset(1, 1),
+                                        blurRadius: 3,
+                                      ),
+                                      BoxShadow(
+                                        color: Colors.white.withOpacity(0.8),
+                                        offset: const Offset(-1, -1),
+                                        blurRadius: 3,
+                                      ),
+                                    ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.restaurant_menu,
+                                  size: 10.sp,
+                                  color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                                ),
+                                SizedBox(width: 2.w),
+                                Text(
+                                  '做${recipe.cookingCount}次',
+                                  style: TextStyle(
+                                    fontSize: 10.sp,
+                                    color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -197,7 +286,7 @@ class RecipeCard extends StatelessWidget {
   }
 
   String _formatDate(DateTime date) {
-    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    return '${date.month}/${date.day}';
   }
 
   void _showDeleteDialog(BuildContext context) {

@@ -6,6 +6,7 @@ import 'package:taste_log/app.dart';
 import 'package:taste_log/models/recipe.dart';
 import 'package:taste_log/models/tag.dart';
 import 'package:taste_log/models/food_stock.dart';
+import 'package:taste_log/models/cooking_record.dart';
 import 'package:taste_log/providers/app_provider.dart';
 import 'package:taste_log/providers/recipe_provider.dart';
 import 'package:taste_log/providers/theme_provider.dart';
@@ -18,8 +19,10 @@ void main() async {
   await Hive.initFlutter();
   Hive.registerAdapter(RecipeAdapter());
   Hive.registerAdapter(RecipeStatusAdapter());
+  Hive.registerAdapter(RecipeTimerHintAdapter());
   Hive.registerAdapter(TagAdapter());
   Hive.registerAdapter(FoodItemAdapter());
+  Hive.registerAdapter(CookingRecordAdapter());
 
   await StorageService.instance.init();
 

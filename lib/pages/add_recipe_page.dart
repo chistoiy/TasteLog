@@ -519,7 +519,7 @@ class _AddRecipePageState extends State<AddRecipePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '标签（最多3个）',
+          '标签',
           style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w500),
         ),
         SizedBox(height: 8.h),
@@ -550,9 +550,7 @@ class _AddRecipePageState extends State<AddRecipePage> {
       if (_selectedTags.contains(tagName)) {
         _selectedTags.remove(tagName);
       } else {
-        if (_selectedTags.length < 3) {
-          _selectedTags.add(tagName);
-        }
+        _selectedTags.add(tagName);
       }
     });
   }
@@ -582,9 +580,7 @@ class _AddRecipePageState extends State<AddRecipePage> {
 
   void _addNewTag() {
     final tagName = _tagController.text.trim();
-    if (tagName.isNotEmpty &&
-        !_selectedTags.contains(tagName) &&
-        _selectedTags.length < 3) {
+    if (tagName.isNotEmpty && !_selectedTags.contains(tagName)) {
       setState(() {
         _selectedTags.add(tagName);
         _tagController.clear();

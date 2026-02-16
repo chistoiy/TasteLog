@@ -78,6 +78,9 @@ class _MinePageState extends State<MinePage> {
                 .toStringAsFixed(1)
             : '--';
 
+        final totalCookingCount = recipeProvider.recipes
+            .fold<int>(0, (sum, recipe) => sum + recipe.cookingCount);
+
         return Container(
           padding: EdgeInsets.all(24.r),
           decoration: BoxDecoration(
@@ -120,15 +123,15 @@ class _MinePageState extends State<MinePage> {
                   ),
                   _buildStatDivider(),
                   _buildStatItem(
-                    '计划',
-                    recipeProvider.pendingCount.toString(),
-                    Icons.schedule,
+                    '制作次数',
+                    totalCookingCount.toString(),
+                    Icons.restaurant_menu,
                   ),
                   _buildStatDivider(),
                   _buildStatItem(
-                    '标签',
-                    recipeProvider.tagCount.toString(),
-                    Icons.label,
+                    '计划',
+                    recipeProvider.pendingCount.toString(),
+                    Icons.schedule,
                   ),
                   _buildStatDivider(),
                   _buildStatItem(

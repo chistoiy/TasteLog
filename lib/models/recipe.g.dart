@@ -70,13 +70,14 @@ class RecipeAdapter extends TypeAdapter<Recipe> {
       coverIndex: fields[13] as int,
       actualTime: fields[14] as int?,
       estimatedTime: fields[15] as int?,
+      cookingRecords: (fields[16] as List?)?.cast<CookingRecord>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, Recipe obj) {
     writer
-      ..writeByte(16)
+      ..writeByte(17)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -108,7 +109,9 @@ class RecipeAdapter extends TypeAdapter<Recipe> {
       ..writeByte(14)
       ..write(obj.actualTime)
       ..writeByte(15)
-      ..write(obj.estimatedTime);
+      ..write(obj.estimatedTime)
+      ..writeByte(16)
+      ..write(obj.cookingRecords);
   }
 
   @override

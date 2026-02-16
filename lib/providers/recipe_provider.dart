@@ -6,6 +6,15 @@ import 'package:uuid/uuid.dart';
 
 enum RecipeFilter { all, completed, pending }
 
+enum SortType {
+  cookingCount,
+  createdAt,
+  updatedAt,
+  lastCookedAt,
+}
+
+enum SortOrder { asc, desc }
+
 class RecipeProvider extends ChangeNotifier {
   List<Recipe> _recipes = [];
   List<Tag> _tags = [];
@@ -13,6 +22,8 @@ class RecipeProvider extends ChangeNotifier {
   bool _isLoading = false;
   String _searchQuery = '';
   List<String> _selectedTags = [];
+  SortType _sortType = SortType.updatedAt;
+  SortOrder _sortOrder = SortOrder.desc;
 
   List<Recipe> get recipes => _getFilteredRecipes();
   List<Tag> get tags => _tags;
@@ -20,6 +31,8 @@ class RecipeProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String get searchQuery => _searchQuery;
   List<String> get selectedTags => _selectedTags;
+  SortType get sortType => _sortType;
+  SortOrder get sortOrder => _sortOrder;
 
   int get completedCount =>
       _recipes.where((r) => r.status == RecipeStatus.completed).length;
@@ -50,7 +63,30 @@ class RecipeProvider extends ChangeNotifier {
       return true;
     }).toList();
 
-    filtered.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    filtered.sort((a, b) {
+      int result;
+      switch (_sortType) {
+        case SortType.cookingCount:
+          result = a.cookingCount.compareTo(b.cookingCount);
+          break;
+        case SortType.createdAt:
+          result = a.createdAt.compareTo(b.createdAt);
+          break;
+        case SortType.updatedAt:
+          result = a.updatedAt.compareTo(b.updatedAt);
+          break;
+        case SortType.lastCookedAt:
+          final aLastCooked = a.cookingRecords.isNotEmpty
+              ? a.cookingRecords.last.cookedAt
+              : DateTime(1970);
+          final bLastCooked = b.cookingRecords.isNotEmpty
+              ? b.cookingRecords.last.cookedAt
+              : DateTime(1970);
+          result = aLastCooked.compareTo(bLastCooked);
+          break;
+      }
+      return _sortOrder == SortOrder.desc ? -result : result;
+    });
     return filtered;
   }
 
@@ -83,6 +119,17 @@ class RecipeProvider extends ChangeNotifier {
 
   void setSearchQuery(String query) {
     _searchQuery = query;
+    notifyListeners();
+  }
+
+  void setSort(SortType sortType, SortOrder sortOrder) {
+    _sortType = sortType;
+    _sortOrder = sortOrder;
+    notifyListeners();
+  }
+
+  void toggleSortOrder() {
+    _sortOrder = _sortOrder == SortOrder.asc ? SortOrder.desc : SortOrder.asc;
     notifyListeners();
   }
 

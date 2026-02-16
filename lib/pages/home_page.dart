@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:taste_log/models/recipe.dart';
+import 'package:taste_log/models/cooking_record.dart';
 import 'package:taste_log/models/tag.dart';
 import 'package:taste_log/pages/add_recipe_page.dart';
 import 'package:taste_log/pages/recipe_detail_page.dart';
@@ -9,6 +12,9 @@ import 'package:taste_log/providers/recipe_provider.dart';
 import 'package:taste_log/providers/theme_provider.dart';
 import 'package:taste_log/widgets/empty_state.dart';
 import 'package:taste_log/widgets/recipe_card.dart';
+import 'package:uuid/uuid.dart';
+
+enum ViewMode { grid, list }
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -21,6 +27,7 @@ class _HomePageState extends State<HomePage> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   List<String> _selectedTags = [];
+  ViewMode _viewMode = ViewMode.grid;
 
   @override
   void initState() {
@@ -54,6 +61,240 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  void _showSortDialog(bool isDark, ThemeProvider themeProvider) {
+    final recipeProvider = Provider.of<RecipeProvider>(context, listen: false);
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              child: Container(
+                padding: EdgeInsets.all(24.r),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? ThemeProvider.darkSurface
+                      : ThemeProvider.lightSurface,
+                  borderRadius: BorderRadius.circular(24.r),
+                  boxShadow: isDark
+                      ? themeProvider.neumorphismDarkShadow
+                      : themeProvider.neumorphismLightShadow,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '排序方式',
+                      style: TextStyle(
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : const Color(0xFF333333),
+                      ),
+                    ),
+                    SizedBox(height: 16.h),
+                    _buildSortOption(
+                      context,
+                      SortType.cookingCount,
+                      '制作次数',
+                      Icons.restaurant_menu,
+                      recipeProvider,
+                      isDark,
+                      themeProvider,
+                    ),
+                    _buildSortOption(
+                      context,
+                      SortType.createdAt,
+                      '添加时间',
+                      Icons.add_circle_outline,
+                      recipeProvider,
+                      isDark,
+                      themeProvider,
+                    ),
+                    _buildSortOption(
+                      context,
+                      SortType.updatedAt,
+                      '最后修改时间',
+                      Icons.edit,
+                      recipeProvider,
+                      isDark,
+                      themeProvider,
+                    ),
+                    _buildSortOption(
+                      context,
+                      SortType.lastCookedAt,
+                      '最近一次制作时间',
+                      Icons.history,
+                      recipeProvider,
+                      isDark,
+                      themeProvider,
+                    ),
+                    SizedBox(height: 16.h),
+                    Text(
+                      '排序顺序',
+                      style: TextStyle(
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w500,
+                        color: isDark
+                            ? Colors.grey.shade400
+                            : Colors.grey.shade600,
+                      ),
+                    ),
+                    SizedBox(height: 8.h),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildOrderButton(
+                            context,
+                            SortOrder.asc,
+                            '升序',
+                            Icons.arrow_upward,
+                            recipeProvider,
+                            isDark,
+                            themeProvider,
+                          ),
+                        ),
+                        SizedBox(width: 12.w),
+                        Expanded(
+                          child: _buildOrderButton(
+                            context,
+                            SortOrder.desc,
+                            '降序',
+                            Icons.arrow_downward,
+                            recipeProvider,
+                            isDark,
+                            themeProvider,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSortOption(
+    BuildContext context,
+    SortType sortType,
+    String label,
+    IconData icon,
+    RecipeProvider recipeProvider,
+    bool isDark,
+    ThemeProvider themeProvider,
+  ) {
+    final isSelected = recipeProvider.sortType == sortType;
+    final selectedColor = isDark ? Colors.grey.shade300 : Colors.grey.shade700;
+    return ListTile(
+      dense: true,
+      leading: Icon(
+        icon,
+        color: isSelected
+            ? selectedColor
+            : (isDark ? Colors.white : const Color(0xFF333333)),
+      ),
+      title: Text(
+        label,
+        style: TextStyle(
+          color: isSelected
+              ? selectedColor
+              : (isDark ? Colors.white : const Color(0xFF333333)),
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+        ),
+      ),
+      trailing: isSelected ? Icon(Icons.check, color: selectedColor) : null,
+      onTap: () {
+        recipeProvider.setSort(sortType, recipeProvider.sortOrder);
+        Navigator.pop(context);
+      },
+    );
+  }
+
+  Widget _buildOrderButton(
+    BuildContext context,
+    SortOrder order,
+    String label,
+    IconData icon,
+    RecipeProvider recipeProvider,
+    bool isDark,
+    ThemeProvider themeProvider,
+  ) {
+    final isSelected = recipeProvider.sortOrder == order;
+    return GestureDetector(
+      onTap: () {
+        recipeProvider.setSort(recipeProvider.sortType, order);
+        Navigator.pop(context);
+      },
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: 12.h),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? (isDark
+                  ? ThemeProvider.darkSurface
+                  : ThemeProvider.lightSurface)
+              : (isDark
+                  ? Colors.white.withOpacity(0.1)
+                  : Colors.black.withOpacity(0.05)),
+          borderRadius: BorderRadius.circular(12.r),
+          boxShadow: isSelected
+              ? (isDark
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.3),
+                        offset: const Offset(2, 2),
+                        blurRadius: 4,
+                      ),
+                      BoxShadow(
+                        color: Colors.white.withOpacity(0.05),
+                        offset: const Offset(-2, -2),
+                        blurRadius: 4,
+                      ),
+                    ]
+                  : [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.15),
+                        offset: const Offset(2, 2),
+                        blurRadius: 4,
+                      ),
+                      BoxShadow(
+                        color: Colors.white.withOpacity(0.9),
+                        offset: const Offset(-2, -2),
+                        blurRadius: 4,
+                      ),
+                    ])
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16.sp,
+              color: isSelected
+                  ? (isDark ? Colors.grey.shade300 : Colors.grey.shade700)
+                  : (isDark ? Colors.white : const Color(0xFF333333)),
+            ),
+            SizedBox(width: 6.w),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13.sp,
+                color: isSelected
+                    ? (isDark ? Colors.grey.shade300 : Colors.grey.shade700)
+                    : (isDark ? Colors.white : const Color(0xFF333333)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
@@ -64,6 +305,16 @@ class _HomePageState extends State<HomePage> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('味记'),
+          actions: [
+            IconButton(
+              icon: Icon(Icons.sort),
+              onPressed: () => _showSortDialog(isDark, themeProvider),
+            ),
+            Padding(
+              padding: EdgeInsets.only(right: 16.w),
+              child: _buildViewModeToggle(isDark, themeProvider),
+            ),
+          ],
           bottom: PreferredSize(
             preferredSize: Size.fromHeight(48.h),
             child: Container(
@@ -85,10 +336,38 @@ class _HomePageState extends State<HomePage> {
                 ],
                 indicatorSize: TabBarIndicatorSize.label,
                 indicator: BoxDecoration(
-                  color: ThemeProvider.primaryColor,
+                  color: isDark
+                      ? ThemeProvider.darkSurface
+                      : ThemeProvider.lightSurface,
                   borderRadius: BorderRadius.circular(20.r),
+                  boxShadow: isDark
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.3),
+                            offset: const Offset(2, 2),
+                            blurRadius: 4,
+                          ),
+                          BoxShadow(
+                            color: Colors.white.withOpacity(0.05),
+                            offset: const Offset(-2, -2),
+                            blurRadius: 4,
+                          ),
+                        ]
+                      : [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.15),
+                            offset: const Offset(2, 2),
+                            blurRadius: 4,
+                          ),
+                          BoxShadow(
+                            color: Colors.white.withOpacity(0.9),
+                            offset: const Offset(-2, -2),
+                            blurRadius: 4,
+                          ),
+                        ],
                 ),
-                labelColor: Colors.white,
+                labelColor:
+                    isDark ? Colors.grey.shade300 : Colors.grey.shade700,
                 unselectedLabelColor:
                     isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                 labelStyle: TextStyle(
@@ -153,46 +432,9 @@ class _HomePageState extends State<HomePage> {
 
                   return RefreshIndicator(
                     onRefresh: () => provider.loadRecipes(),
-                    child: GridView.builder(
-                      padding: EdgeInsets.all(16.r),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 16.h,
-                        crossAxisSpacing: 16.w,
-                        childAspectRatio: 0.75,
-                      ),
-                      itemCount: recipes.length,
-                      itemBuilder: (context, index) {
-                        final recipe = recipes[index];
-                        return GestureDetector(
-                          onLongPress: () => _showRecipeOptions(recipe),
-                          child: Dismissible(
-                            key: Key(recipe.id),
-                            direction: DismissDirection.endToStart,
-                            confirmDismiss: (direction) async {
-                              return await _confirmDelete(recipe);
-                            },
-                            background: Container(
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: 20),
-                              decoration: BoxDecoration(
-                                color: Colors.red,
-                                borderRadius: BorderRadius.circular(20.r),
-                              ),
-                              child: const Icon(
-                                Icons.delete,
-                                color: Colors.white,
-                              ),
-                            ),
-                            child: RecipeCard(
-                              recipe: recipe,
-                              onTap: () => _navigateToDetail(recipe.id),
-                              onDelete: () => _confirmDelete(recipe),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                    child: _viewMode == ViewMode.grid
+                        ? _buildGridView(recipes, isDark)
+                        : _buildListView(recipes, isDark),
                   );
                 },
               ),
@@ -208,6 +450,599 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _buildViewModeToggle(bool isDark, ThemeProvider themeProvider) {
+    return Container(
+      padding: EdgeInsets.all(4.r),
+      decoration: BoxDecoration(
+        color: isDark ? ThemeProvider.darkSurface : ThemeProvider.lightSurface,
+        borderRadius: BorderRadius.circular(20.r),
+        boxShadow: isDark
+            ? themeProvider.neumorphismPressedDarkShadow
+            : themeProvider.neumorphismPressedLightShadow,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildToggleItem(
+            icon: Icons.grid_view,
+            isSelected: _viewMode == ViewMode.grid,
+            onTap: () => setState(() => _viewMode = ViewMode.grid),
+            isDark: isDark,
+          ),
+          _buildToggleItem(
+            icon: Icons.view_list,
+            isSelected: _viewMode == ViewMode.list,
+            onTap: () => setState(() => _viewMode = ViewMode.list),
+            isDark: isDark,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToggleItem({
+    required IconData icon,
+    required bool isSelected,
+    required VoidCallback onTap,
+    required bool isDark,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.all(8.r),
+        decoration: BoxDecoration(
+          color: isSelected ? ThemeProvider.primaryColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(16.r),
+        ),
+        child: Icon(
+          icon,
+          size: 20.sp,
+          color: isSelected
+              ? Colors.white
+              : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGridView(List<Recipe> recipes, bool isDark) {
+    return GridView.builder(
+      padding: EdgeInsets.all(16.r),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 16.h,
+        crossAxisSpacing: 16.w,
+        childAspectRatio: 0.75,
+      ),
+      itemCount: recipes.length,
+      itemBuilder: (context, index) {
+        final recipe = recipes[index];
+        return GestureDetector(
+          onLongPress: () => _showRecipeOptions(recipe),
+          child: Dismissible(
+            key: Key(recipe.id),
+            direction: DismissDirection.endToStart,
+            confirmDismiss: (direction) async {
+              _addCookingRecord(recipe);
+              return false;
+            },
+            background: Container(
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(right: 20),
+              decoration: BoxDecoration(
+                color: ThemeProvider.primaryColor,
+                borderRadius: BorderRadius.circular(20.r),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.replay, color: Colors.white),
+                  SizedBox(height: 4.h),
+                  Text(
+                    '再次制作',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.sp,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            child: RecipeCard(
+              recipe: recipe,
+              onTap: () => _navigateToDetail(recipe.id),
+              onDelete: () => _confirmDelete(recipe),
+              onCookingCountTap: () => _navigateToCookingRecords(recipe),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildListView(List<Recipe> recipes, bool isDark) {
+    final themeProvider = context.watch<ThemeProvider>();
+
+    return ListView.builder(
+      padding: EdgeInsets.all(16.r),
+      itemCount: recipes.length,
+      itemBuilder: (context, index) {
+        final recipe = recipes[index];
+        return GestureDetector(
+          onLongPress: () => _showRecipeOptions(recipe),
+          child: Dismissible(
+            key: Key(recipe.id),
+            direction: DismissDirection.endToStart,
+            confirmDismiss: (direction) async {
+              _addCookingRecord(recipe);
+              return false;
+            },
+            background: Container(
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(right: 20),
+              margin: EdgeInsets.only(bottom: 12.h),
+              decoration: BoxDecoration(
+                color: ThemeProvider.primaryColor,
+                borderRadius: BorderRadius.circular(16.r),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.replay, color: Colors.white),
+                  SizedBox(height: 4.h),
+                  Text(
+                    '再次制作',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.sp,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            child: Container(
+              margin: EdgeInsets.only(bottom: 12.h),
+              padding: EdgeInsets.all(16.r),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? ThemeProvider.darkSurface
+                    : ThemeProvider.lightSurface,
+                borderRadius: BorderRadius.circular(16.r),
+                boxShadow: isDark
+                    ? themeProvider.neumorphismDarkShadow
+                    : themeProvider.neumorphismLightShadow,
+              ),
+              child: Row(
+                children: [
+                  _buildListCoverImage(recipe, isDark),
+                  SizedBox(width: 16.w),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                recipe.name,
+                                style: TextStyle(
+                                  fontSize: 16.sp,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF333333),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 8.w,
+                                vertical: 4.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: recipe.status == RecipeStatus.completed
+                                    ? Colors.green
+                                    : Colors.grey,
+                                borderRadius: BorderRadius.circular(12.r),
+                              ),
+                              child: Text(
+                                recipe.status == RecipeStatus.completed
+                                    ? '已完成'
+                                    : '待完成',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.sp,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 8.h),
+                        if (recipe.tags.isNotEmpty)
+                          Wrap(
+                            spacing: 4.w,
+                            children: recipe.tags.take(3).map((tag) {
+                              return Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 6.w,
+                                  vertical: 2.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? ThemeProvider.darkSurface
+                                      : ThemeProvider.lightSurface,
+                                  borderRadius: BorderRadius.circular(8.r),
+                                  boxShadow: isDark
+                                      ? [
+                                          BoxShadow(
+                                            color:
+                                                Colors.black.withOpacity(0.3),
+                                            offset: const Offset(1, 1),
+                                            blurRadius: 3,
+                                          ),
+                                          BoxShadow(
+                                            color:
+                                                Colors.white.withOpacity(0.05),
+                                            offset: const Offset(-1, -1),
+                                            blurRadius: 3,
+                                          ),
+                                        ]
+                                      : [
+                                          BoxShadow(
+                                            color:
+                                                Colors.black.withOpacity(0.1),
+                                            offset: const Offset(1, 1),
+                                            blurRadius: 3,
+                                          ),
+                                          BoxShadow(
+                                            color:
+                                                Colors.white.withOpacity(0.8),
+                                            offset: const Offset(-1, -1),
+                                            blurRadius: 3,
+                                          ),
+                                        ],
+                                ),
+                                child: Text(
+                                  tag,
+                                  style: TextStyle(
+                                    fontSize: 10.sp,
+                                    color: isDark
+                                        ? Colors.grey.shade300
+                                        : Colors.grey.shade700,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        SizedBox(height: 8.h),
+                        Row(
+                          children: [
+                            if (recipe.cookingTime != null) ...[
+                              Icon(
+                                Icons.timer_outlined,
+                                size: 14.sp,
+                                color: isDark
+                                    ? Colors.grey.shade400
+                                    : Colors.grey.shade600,
+                              ),
+                              SizedBox(width: 4.w),
+                              Text(
+                                '${recipe.cookingTime}分钟',
+                                style: TextStyle(
+                                  fontSize: 12.sp,
+                                  color: isDark
+                                      ? Colors.grey.shade400
+                                      : Colors.grey.shade600,
+                                ),
+                              ),
+                              SizedBox(width: 12.w),
+                            ],
+                            if (recipe.date != null) ...[
+                              Icon(
+                                Icons.calendar_today,
+                                size: 14.sp,
+                                color:
+                                    isDark ? Colors.grey.shade400 : Colors.grey,
+                              ),
+                              SizedBox(width: 4.w),
+                              Text(
+                                _formatDate(recipe.date!),
+                                style: TextStyle(
+                                  fontSize: 12.sp,
+                                  color: isDark
+                                      ? Colors.grey.shade400
+                                      : Colors.grey,
+                                ),
+                              ),
+                              SizedBox(width: 12.w),
+                            ],
+                            if (recipe.cookingCount > 0) ...[
+                              Icon(
+                                Icons.replay,
+                                size: 14.sp,
+                                color: isDark
+                                    ? Colors.grey.shade400
+                                    : Colors.grey.shade600,
+                              ),
+                              SizedBox(width: 4.w),
+                              Text(
+                                '做${recipe.cookingCount}次',
+                                style: TextStyle(
+                                  fontSize: 12.sp,
+                                  color: isDark
+                                      ? Colors.grey.shade400
+                                      : Colors.grey.shade600,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right,
+                    color: isDark ? Colors.grey.shade500 : Colors.grey.shade400,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildListCoverImage(Recipe recipe, bool isDark) {
+    return Container(
+      width: 80.w,
+      height: 80.w,
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF3D3D3D) : const Color(0xFFD8D8D8),
+        borderRadius: BorderRadius.circular(12.r),
+      ),
+      child: recipe.coverImage != null
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(12.r),
+              child: Image.file(
+                File(recipe.coverImage!),
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    _buildPlaceholder(isDark),
+              ),
+            )
+          : _buildPlaceholder(isDark),
+    );
+  }
+
+  Widget _buildPlaceholder(bool isDark) {
+    return Center(
+      child: Icon(
+        Icons.restaurant,
+        size: 32.sp,
+        color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    return '${date.month}/${date.day}';
+  }
+
+  void _addCookingRecord(Recipe recipe) async {
+    final record = CookingRecord(
+      id: const Uuid().v4(),
+      cookedAt: DateTime.now(),
+      actualTime: recipe.actualTime,
+    );
+
+    final updatedRecords = [...recipe.cookingRecords, record];
+    final updatedRecipe = recipe.copyWith(
+      cookingRecords: updatedRecords,
+      status: RecipeStatus.completed,
+    );
+
+    await context.read<RecipeProvider>().updateRecipe(updatedRecipe);
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('已记录「${recipe.name}」再次制作'),
+          duration: const Duration(seconds: 1),
+          action: SnackBarAction(
+            label: '编辑',
+            onPressed: () => _showCookingRecordDialog(recipe, record),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _showCookingRecordDialog(Recipe recipe, CookingRecord record) {
+    final dateController = TextEditingController(
+      text:
+          '${record.cookedAt.year}-${record.cookedAt.month.toString().padLeft(2, '0')}-${record.cookedAt.day.toString().padLeft(2, '0')}',
+    );
+    final timeController = TextEditingController(
+      text: record.actualTime?.toString() ?? '',
+    );
+    final notesController = TextEditingController(
+      text: record.notes ?? '',
+    );
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final themeProvider = context.watch<ThemeProvider>();
+            final isDark = themeProvider.isDarkMode;
+
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              child: Container(
+                padding: EdgeInsets.all(24.r),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? ThemeProvider.darkSurface
+                      : ThemeProvider.lightSurface,
+                  borderRadius: BorderRadius.circular(24.r),
+                  boxShadow: isDark
+                      ? themeProvider.neumorphismDarkShadow
+                      : themeProvider.neumorphismLightShadow,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '编辑制作记录',
+                      style: TextStyle(
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : const Color(0xFF333333),
+                      ),
+                    ),
+                    SizedBox(height: 24.h),
+                    _buildDialogField(
+                      label: '制作日期',
+                      controller: dateController,
+                      icon: Icons.calendar_today,
+                      isDark: isDark,
+                      readOnly: true,
+                      onTap: () async {
+                        final date = await showDatePicker(
+                          context: context,
+                          initialDate: record.cookedAt,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime.now(),
+                        );
+                        if (date != null) {
+                          dateController.text =
+                              '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+                          setDialogState(() {
+                            record = record.copyWith(cookedAt: date);
+                          });
+                        }
+                      },
+                    ),
+                    SizedBox(height: 16.h),
+                    _buildDialogField(
+                      label: '耗时（分钟）',
+                      controller: timeController,
+                      icon: Icons.timer_outlined,
+                      isDark: isDark,
+                      keyboardType: TextInputType.number,
+                    ),
+                    SizedBox(height: 16.h),
+                    _buildDialogField(
+                      label: '备注',
+                      controller: notesController,
+                      icon: Icons.notes,
+                      isDark: isDark,
+                    ),
+                    SizedBox(height: 24.h),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('取消'),
+                        ),
+                        SizedBox(width: 16.w),
+                        ElevatedButton(
+                          onPressed: () async {
+                            final index = recipe.cookingRecords
+                                .indexWhere((r) => r.id == record.id);
+                            if (index != -1) {
+                              final updatedRecord = record.copyWith(
+                                cookedAt: DateTime.parse(dateController.text),
+                                actualTime: timeController.text.isNotEmpty
+                                    ? int.tryParse(timeController.text)
+                                    : null,
+                                notes: notesController.text.isNotEmpty
+                                    ? notesController.text
+                                    : null,
+                              );
+                              recipe.cookingRecords[index] = updatedRecord;
+                              await context
+                                  .read<RecipeProvider>()
+                                  .updateRecipe(recipe);
+                            }
+                            if (context.mounted) Navigator.pop(context);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isDark
+                                ? ThemeProvider.darkSurface
+                                : ThemeProvider.lightSurface,
+                            foregroundColor: isDark
+                                ? Colors.grey.shade300
+                                : Colors.grey.shade700,
+                            elevation: 0,
+                            shadowColor: Colors.transparent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                          ),
+                          child: const Text('保存'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildDialogField({
+    required String label,
+    required TextEditingController controller,
+    required IconData icon,
+    required bool isDark,
+    bool readOnly = false,
+    TextInputType? keyboardType,
+    VoidCallback? onTap,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, size: 20.sp, color: ThemeProvider.primaryColor),
+        SizedBox(width: 12.w),
+        Expanded(
+          child: TextField(
+            controller: controller,
+            readOnly: readOnly,
+            keyboardType: keyboardType,
+            onTap: onTap,
+            decoration: InputDecoration(
+              labelText: label,
+              labelStyle: TextStyle(
+                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12.r),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12.r),
+                borderSide: BorderSide(
+                  color: isDark ? Colors.grey.shade600 : Colors.grey.shade300,
+                ),
+              ),
+            ),
+            style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF333333),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   void _showRecipeOptions(Recipe recipe) {
     showModalBottomSheet(
       context: context,
@@ -220,6 +1055,14 @@ class _HomePageState extends State<HomePage> {
             onTap: () {
               Navigator.pop(context);
               _navigateToEdit(recipe);
+            },
+          ),
+          _ActionSheetItem(
+            icon: Icons.history,
+            title: '制作记录 (${recipe.cookingCount}次)',
+            onTap: () {
+              Navigator.pop(context);
+              _showCookingRecordsPage(recipe);
             },
           ),
           _ActionSheetItem(
@@ -242,6 +1085,15 @@ class _HomePageState extends State<HomePage> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  void _showCookingRecordsPage(Recipe recipe) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CookingRecordsPage(recipe: recipe),
       ),
     );
   }
@@ -300,6 +1152,15 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  void _navigateToCookingRecords(Recipe recipe) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CookingRecordsPage(recipe: recipe),
+      ),
+    );
+  }
+
   Future<bool?> _confirmDelete(Recipe recipe) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -325,6 +1186,438 @@ class _HomePageState extends State<HomePage> {
           .deleteRecipe(recipe.id);
     }
     return confirmed;
+  }
+}
+
+class CookingRecordsPage extends StatelessWidget {
+  final Recipe recipe;
+
+  const CookingRecordsPage({super.key, required this.recipe});
+
+  @override
+  Widget build(BuildContext context) {
+    final themeProvider = context.watch<ThemeProvider>();
+    final isDark = themeProvider.isDarkMode;
+    final records = recipe.cookingRecords.reversed.toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('${recipe.name} - 制作记录'),
+      ),
+      body: records.isEmpty
+          ? Center(
+              child: Text(
+                '暂无制作记录',
+                style: TextStyle(
+                  fontSize: 16.sp,
+                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                ),
+              ),
+            )
+          : ListView.builder(
+              padding: EdgeInsets.all(16.r),
+              itemCount: records.length,
+              itemBuilder: (context, index) {
+                final record = records[index];
+                return Container(
+                  margin: EdgeInsets.only(bottom: 12.h),
+                  padding: EdgeInsets.all(16.r),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? ThemeProvider.darkSurface
+                        : ThemeProvider.lightSurface,
+                    borderRadius: BorderRadius.circular(16.r),
+                    boxShadow: isDark
+                        ? themeProvider.neumorphismDarkShadow
+                        : themeProvider.neumorphismLightShadow,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48.w,
+                        height: 48.w,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? ThemeProvider.darkSurface
+                              : ThemeProvider.lightSurface,
+                          shape: BoxShape.circle,
+                          boxShadow: isDark
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.3),
+                                    offset: const Offset(2, 2),
+                                    blurRadius: 4,
+                                  ),
+                                  BoxShadow(
+                                    color: Colors.white.withOpacity(0.05),
+                                    offset: const Offset(-2, -2),
+                                    blurRadius: 4,
+                                  ),
+                                ]
+                              : [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.15),
+                                    offset: const Offset(2, 2),
+                                    blurRadius: 4,
+                                  ),
+                                  BoxShadow(
+                                    color: Colors.white.withOpacity(0.9),
+                                    offset: const Offset(-2, -2),
+                                    blurRadius: 4,
+                                  ),
+                                ],
+                        ),
+                        child: Center(
+                          child: Text(
+                            '${records.length - index}',
+                            style: TextStyle(
+                              fontSize: 18.sp,
+                              fontWeight: FontWeight.bold,
+                              color: isDark
+                                  ? Colors.grey.shade300
+                                  : Colors.grey.shade700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 16.w),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${record.cookedAt.year}-${record.cookedAt.month.toString().padLeft(2, '0')}-${record.cookedAt.day.toString().padLeft(2, '0')}',
+                              style: TextStyle(
+                                fontSize: 16.sp,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF333333),
+                              ),
+                            ),
+                            SizedBox(height: 4.h),
+                            Row(
+                              children: [
+                                if (record.actualTime != null) ...[
+                                  Icon(
+                                    Icons.timer_outlined,
+                                    size: 14.sp,
+                                    color: isDark
+                                        ? Colors.grey.shade400
+                                        : Colors.grey.shade600,
+                                  ),
+                                  SizedBox(width: 4.w),
+                                  Text(
+                                    '${record.actualTime}分钟',
+                                    style: TextStyle(
+                                      fontSize: 12.sp,
+                                      color: isDark
+                                          ? Colors.grey.shade400
+                                          : Colors.grey.shade600,
+                                    ),
+                                  ),
+                                ],
+                                if (record.notes != null &&
+                                    record.notes!.isNotEmpty) ...[
+                                  SizedBox(width: 12.w),
+                                  Expanded(
+                                    child: Text(
+                                      record.notes!,
+                                      style: TextStyle(
+                                        fontSize: 12.sp,
+                                        color: isDark
+                                            ? Colors.grey.shade400
+                                            : Colors.grey.shade600,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.edit, size: 20),
+                        onPressed: () => _editRecord(context, record),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete,
+                            size: 20, color: Colors.red),
+                        onPressed: () => _deleteRecord(context, record),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
+  void _editRecord(BuildContext context, CookingRecord record) {
+    final dateController = TextEditingController(
+      text:
+          '${record.cookedAt.year}-${record.cookedAt.month.toString().padLeft(2, '0')}-${record.cookedAt.day.toString().padLeft(2, '0')}',
+    );
+    final timeController = TextEditingController(
+      text: record.actualTime?.toString() ?? '',
+    );
+    final notesController = TextEditingController(
+      text: record.notes ?? '',
+    );
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final themeProvider = context.watch<ThemeProvider>();
+            final isDark = themeProvider.isDarkMode;
+
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              child: Container(
+                padding: EdgeInsets.all(24.r),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? ThemeProvider.darkSurface
+                      : ThemeProvider.lightSurface,
+                  borderRadius: BorderRadius.circular(24.r),
+                  boxShadow: isDark
+                      ? themeProvider.neumorphismDarkShadow
+                      : themeProvider.neumorphismLightShadow,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '编辑制作记录',
+                      style: TextStyle(
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : const Color(0xFF333333),
+                      ),
+                    ),
+                    SizedBox(height: 24.h),
+                    Row(
+                      children: [
+                        Icon(Icons.calendar_today,
+                            size: 20.sp,
+                            color: isDark
+                                ? Colors.grey.shade400
+                                : Colors.grey.shade600),
+                        SizedBox(width: 12.w),
+                        Expanded(
+                          child: TextField(
+                            controller: dateController,
+                            readOnly: true,
+                            onTap: () async {
+                              final date = await showDatePicker(
+                                context: context,
+                                initialDate: record.cookedAt,
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime.now(),
+                              );
+                              if (date != null) {
+                                dateController.text =
+                                    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+                              }
+                            },
+                            decoration: InputDecoration(
+                              labelText: '制作日期',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12.r),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 16.h),
+                    Row(
+                      children: [
+                        Icon(Icons.timer_outlined,
+                            size: 20.sp,
+                            color: isDark
+                                ? Colors.grey.shade400
+                                : Colors.grey.shade600),
+                        SizedBox(width: 12.w),
+                        Expanded(
+                          child: TextField(
+                            controller: timeController,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: '耗时（分钟）',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12.r),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 16.h),
+                    Row(
+                      children: [
+                        Icon(Icons.notes,
+                            size: 20.sp,
+                            color: isDark
+                                ? Colors.grey.shade400
+                                : Colors.grey.shade600),
+                        SizedBox(width: 12.w),
+                        Expanded(
+                          child: TextField(
+                            controller: notesController,
+                            decoration: InputDecoration(
+                              labelText: '备注',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12.r),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 24.h),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('取消'),
+                        ),
+                        SizedBox(width: 16.w),
+                        ElevatedButton(
+                          onPressed: () async {
+                            final index = recipe.cookingRecords
+                                .indexWhere((r) => r.id == record.id);
+                            if (index != -1) {
+                              final updatedRecord = record.copyWith(
+                                cookedAt: DateTime.parse(dateController.text),
+                                actualTime: timeController.text.isNotEmpty
+                                    ? int.tryParse(timeController.text)
+                                    : null,
+                                notes: notesController.text.isNotEmpty
+                                    ? notesController.text
+                                    : null,
+                              );
+                              recipe.cookingRecords[index] = updatedRecord;
+                              await context
+                                  .read<RecipeProvider>()
+                                  .updateRecipe(recipe);
+                            }
+                            if (context.mounted) Navigator.pop(context);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isDark
+                                ? ThemeProvider.darkSurface
+                                : ThemeProvider.lightSurface,
+                            foregroundColor: isDark
+                                ? Colors.grey.shade300
+                                : Colors.grey.shade700,
+                            elevation: 0,
+                            shadowColor: Colors.transparent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                          ),
+                          child: const Text('保存'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _deleteRecord(BuildContext context, CookingRecord record) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        final themeProvider = context.watch<ThemeProvider>();
+        final isDark = themeProvider.isDarkMode;
+
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          child: Container(
+            padding: EdgeInsets.all(24.r),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? ThemeProvider.darkSurface
+                  : ThemeProvider.lightSurface,
+              borderRadius: BorderRadius.circular(24.r),
+              boxShadow: isDark
+                  ? themeProvider.neumorphismDarkShadow
+                  : themeProvider.neumorphismLightShadow,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 48.sp,
+                  color: Colors.red,
+                ),
+                SizedBox(height: 16.h),
+                Text(
+                  '删除制作记录',
+                  style: TextStyle(
+                    fontSize: 18.sp,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : const Color(0xFF333333),
+                  ),
+                ),
+                SizedBox(height: 8.h),
+                Text(
+                  '确定要删除这条制作记录吗？',
+                  style: TextStyle(
+                    fontSize: 14.sp,
+                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                  ),
+                ),
+                SizedBox(height: 24.h),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('取消'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () async {
+                        recipe.cookingRecords
+                            .removeWhere((r) => r.id == record.id);
+                        await context
+                            .read<RecipeProvider>()
+                            .updateRecipe(recipe);
+                        if (context.mounted) {
+                          Navigator.pop(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('制作记录已删除')),
+                          );
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red,
+                      ),
+                      child: const Text('删除'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
