@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:taste_log/pages/home_page.dart';
 import 'package:taste_log/pages/mine_page.dart';
+import 'package:taste_log/pages/timer_page.dart';
+import 'package:taste_log/providers/theme_provider.dart';
+import 'package:taste_log/providers/timer_provider.dart';
+import 'package:taste_log/widgets/timer_floating_widget.dart';
 
 class App extends StatefulWidget {
   const App({super.key});
@@ -17,7 +22,28 @@ class _AppState extends State<App> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      body: Stack(
+        children: [
+          IndexedStack(index: _currentIndex, children: _pages),
+          Consumer2<TimerProvider, ThemeProvider>(
+            builder: (context, timerProvider, themeProvider, child) {
+              if (!timerProvider.isActive || !themeProvider.showTimerFloat) {
+                return const SizedBox.shrink();
+              }
+              return TimerFloatingWidget(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const TimerPage(),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (index) {

@@ -49,7 +49,7 @@ class _MinePageState extends State<MinePage> {
       body: ListView(
         padding: EdgeInsets.all(16.r),
         children: [
-          _buildHeader(isDark),
+          _buildHeader(isDark, themeProvider),
           SizedBox(height: 24.h),
           _buildFeatureSection(isDark),
           SizedBox(height: 16.h),
@@ -63,7 +63,7 @@ class _MinePageState extends State<MinePage> {
     );
   }
 
-  Widget _buildHeader(bool isDark) {
+  Widget _buildHeader(bool isDark, ThemeProvider themeProvider) {
     return Consumer2<RecipeProvider, FoodStockProvider>(
       builder: (context, recipeProvider, foodStockProvider, child) {
         final completedRecipes = recipeProvider.recipes
@@ -84,22 +84,13 @@ class _MinePageState extends State<MinePage> {
         return Container(
           padding: EdgeInsets.all(24.r),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                ThemeProvider.primaryColor,
-                ThemeProvider.primaryColor.withOpacity(0.7),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: isDark
+                ? ThemeProvider.darkSurface
+                : ThemeProvider.lightSurface,
             borderRadius: BorderRadius.circular(24.r),
-            boxShadow: [
-              BoxShadow(
-                color: ThemeProvider.primaryColor.withOpacity(0.4),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            boxShadow: isDark
+                ? themeProvider.neumorphismDarkShadow
+                : themeProvider.neumorphismLightShadow,
           ),
           child: Column(
             children: [
@@ -108,7 +99,7 @@ class _MinePageState extends State<MinePage> {
                 style: TextStyle(
                   fontSize: 26.sp,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: isDark ? Colors.white : const Color(0xFF333333),
                   letterSpacing: 2,
                 ),
               ),
@@ -119,25 +110,25 @@ class _MinePageState extends State<MinePage> {
                   _buildStatItem(
                     '做过',
                     recipeProvider.completedCount.toString(),
-                    Icons.check_circle,
+                    isDark,
                   ),
-                  _buildStatDivider(),
+                  _buildStatDivider(isDark),
                   _buildStatItem(
                     '制作次数',
                     totalCookingCount.toString(),
-                    Icons.restaurant_menu,
+                    isDark,
                   ),
-                  _buildStatDivider(),
+                  _buildStatDivider(isDark),
                   _buildStatItem(
                     '计划',
                     recipeProvider.pendingCount.toString(),
-                    Icons.schedule,
+                    isDark,
                   ),
-                  _buildStatDivider(),
+                  _buildStatDivider(isDark),
                   _buildStatItem(
                     '食材',
                     foodStockProvider.foodItems.length.toString(),
-                    Icons.kitchen,
+                    isDark,
                   ),
                 ],
               ),
@@ -145,8 +136,13 @@ class _MinePageState extends State<MinePage> {
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: isDark
+                      ? ThemeProvider.darkSurface
+                      : ThemeProvider.lightSurface,
                   borderRadius: BorderRadius.circular(20.r),
+                  boxShadow: isDark
+                      ? themeProvider.neumorphismPressedDarkShadow
+                      : themeProvider.neumorphismPressedLightShadow,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -154,14 +150,14 @@ class _MinePageState extends State<MinePage> {
                     Icon(
                       Icons.timer_outlined,
                       size: 16.sp,
-                      color: Colors.white,
+                      color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                     ),
                     SizedBox(width: 6.w),
                     Text(
                       '平均耗时: $avgTime 分钟',
                       style: TextStyle(
                         fontSize: 13.sp,
-                        color: Colors.white,
+                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -175,15 +171,15 @@ class _MinePageState extends State<MinePage> {
     );
   }
 
-  Widget _buildStatDivider() {
+  Widget _buildStatDivider(bool isDark) {
     return Container(
       width: 1.w,
       height: 40.h,
-      color: Colors.white.withOpacity(0.3),
+      color: isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.1),
     );
   }
 
-  Widget _buildStatItem(String label, String value, IconData icon) {
+  Widget _buildStatItem(String label, String value, bool isDark) {
     return Column(
       children: [
         Text(
@@ -191,7 +187,7 @@ class _MinePageState extends State<MinePage> {
           style: TextStyle(
             fontSize: 24.sp,
             fontWeight: FontWeight.bold,
-            color: Colors.white,
+            color: isDark ? Colors.white : const Color(0xFF333333),
           ),
         ),
         SizedBox(height: 4.h),
@@ -199,7 +195,7 @@ class _MinePageState extends State<MinePage> {
           label,
           style: TextStyle(
             fontSize: 11.sp,
-            color: Colors.white.withOpacity(0.8),
+            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
           ),
         ),
       ],
@@ -313,6 +309,14 @@ class _MinePageState extends State<MinePage> {
               subtitle: _getFontSizeText(themeProvider.fontSize),
               isDark: isDark,
               onTap: () => _showFontSizeDialog(themeProvider, isDark),
+            ),
+            _NeumorphicSwitchTile(
+              icon: Icons.timer_outlined,
+              title: '计时器悬浮窗',
+              subtitle: '计时中在App内显示悬浮计时器',
+              isDark: isDark,
+              value: themeProvider.showTimerFloat,
+              onChanged: (value) => themeProvider.setShowTimerFloat(value),
             ),
           ],
         );
@@ -796,25 +800,31 @@ class _NeumorphicListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = context.watch<ThemeProvider>();
     final color = isDestructive
         ? Colors.red
         : isDark
-            ? Colors.white
-            : const Color(0xFF333333);
+            ? Colors.grey.shade300
+            : Colors.grey.shade700;
 
     return ListTile(
       leading: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
+          color: isDark
+              ? ThemeProvider.darkSurface
+              : ThemeProvider.lightSurface,
           borderRadius: BorderRadius.circular(12),
+          boxShadow: isDark
+              ? themeProvider.neumorphismPressedDarkShadow
+              : themeProvider.neumorphismPressedLightShadow,
         ),
         child: Icon(icon, color: color, size: 20),
       ),
       title: Text(
         title,
         style: TextStyle(
-          color: color,
+          color: isDark ? Colors.white : const Color(0xFF333333),
           fontWeight: FontWeight.w500,
         ),
       ),
@@ -830,6 +840,65 @@ class _NeumorphicListTile extends StatelessWidget {
         color: isDark ? Colors.grey.shade500 : Colors.grey.shade400,
       ),
       onTap: onTap,
+    );
+  }
+}
+
+class _NeumorphicSwitchTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool isDark;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _NeumorphicSwitchTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.isDark,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final themeProvider = context.watch<ThemeProvider>();
+    final color = isDark ? Colors.grey.shade300 : Colors.grey.shade700;
+
+    return ListTile(
+      leading: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: isDark
+              ? ThemeProvider.darkSurface
+              : ThemeProvider.lightSurface,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: isDark
+              ? themeProvider.neumorphismPressedDarkShadow
+              : themeProvider.neumorphismPressedLightShadow,
+        ),
+        child: Icon(icon, color: color, size: 20),
+      ),
+      title: Text(
+        title,
+        style: TextStyle(
+          color: isDark ? Colors.white : const Color(0xFF333333),
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(
+          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+          fontSize: 12.sp,
+        ),
+      ),
+      trailing: Switch(
+        value: value,
+        onChanged: onChanged,
+        activeColor: ThemeProvider.primaryColor,
+      ),
     );
   }
 }

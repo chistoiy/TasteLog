@@ -24,6 +24,20 @@ class RecipeTimerHint extends HiveObject {
   });
 }
 
+@HiveType(typeId: 7)
+class StepImage extends HiveObject {
+  @HiveField(0)
+  int stepIndex;
+
+  @HiveField(1)
+  String imagePath;
+
+  StepImage({
+    required this.stepIndex,
+    required this.imagePath,
+  });
+}
+
 @HiveType(typeId: 0)
 class Recipe extends HiveObject {
   @HiveField(0)
@@ -77,6 +91,9 @@ class Recipe extends HiveObject {
   @HiveField(16)
   List<CookingRecord> cookingRecords;
 
+  @HiveField(17)
+  List<StepImage> stepImages;
+
   Recipe({
     required this.id,
     required this.name,
@@ -95,10 +112,12 @@ class Recipe extends HiveObject {
     this.actualTime,
     this.estimatedTime,
     List<CookingRecord>? cookingRecords,
+    List<StepImage>? stepImages,
   })  : images = images ?? [],
         tags = tags ?? [],
         timerHints = timerHints ?? [],
         cookingRecords = cookingRecords ?? [],
+        stepImages = stepImages ?? [],
         createdAt = createdAt ?? DateTime.now(),
         updatedAt = updatedAt ?? DateTime.now();
 
@@ -112,6 +131,13 @@ class Recipe extends HiveObject {
     } else {
       return estimatedTime;
     }
+  }
+
+  List<String> getStepImages(int stepIndex) {
+    return stepImages
+        .where((si) => si.stepIndex == stepIndex)
+        .map((si) => si.imagePath)
+        .toList();
   }
 
   Recipe copyWith({
@@ -132,6 +158,7 @@ class Recipe extends HiveObject {
     int? actualTime,
     int? estimatedTime,
     List<CookingRecord>? cookingRecords,
+    List<StepImage>? stepImages,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -151,6 +178,7 @@ class Recipe extends HiveObject {
       actualTime: actualTime ?? this.actualTime,
       estimatedTime: estimatedTime ?? this.estimatedTime,
       cookingRecords: cookingRecords ?? List.from(this.cookingRecords),
+      stepImages: stepImages ?? List.from(this.stepImages),
     );
   }
 

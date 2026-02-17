@@ -43,6 +43,43 @@ class RecipeTimerHintAdapter extends TypeAdapter<RecipeTimerHint> {
           typeId == other.typeId;
 }
 
+class StepImageAdapter extends TypeAdapter<StepImage> {
+  @override
+  final int typeId = 7;
+
+  @override
+  StepImage read(BinaryReader reader) {
+    final numOfFields = reader.readByte();
+    final fields = <int, dynamic>{
+      for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
+    };
+    return StepImage(
+      stepIndex: fields[0] as int,
+      imagePath: fields[1] as String,
+    );
+  }
+
+  @override
+  void write(BinaryWriter writer, StepImage obj) {
+    writer
+      ..writeByte(2)
+      ..writeByte(0)
+      ..write(obj.stepIndex)
+      ..writeByte(1)
+      ..write(obj.imagePath);
+  }
+
+  @override
+  int get hashCode => typeId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StepImageAdapter &&
+          runtimeType == other.runtimeType &&
+          typeId == other.typeId;
+}
+
 class RecipeAdapter extends TypeAdapter<Recipe> {
   @override
   final int typeId = 0;
@@ -71,13 +108,14 @@ class RecipeAdapter extends TypeAdapter<Recipe> {
       actualTime: fields[14] as int?,
       estimatedTime: fields[15] as int?,
       cookingRecords: (fields[16] as List?)?.cast<CookingRecord>(),
+      stepImages: (fields[17] as List?)?.cast<StepImage>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, Recipe obj) {
     writer
-      ..writeByte(17)
+      ..writeByte(18)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -111,7 +149,9 @@ class RecipeAdapter extends TypeAdapter<Recipe> {
       ..writeByte(15)
       ..write(obj.estimatedTime)
       ..writeByte(16)
-      ..write(obj.cookingRecords);
+      ..write(obj.cookingRecords)
+      ..writeByte(17)
+      ..write(obj.stepImages);
   }
 
   @override

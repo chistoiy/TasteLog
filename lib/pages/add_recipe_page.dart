@@ -6,11 +6,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:taste_log/models/recipe.dart';
 import 'package:taste_log/models/tag.dart';
+import 'package:taste_log/models/tag_category.dart';
 import 'package:taste_log/pages/timer_page.dart';
 import 'package:taste_log/providers/recipe_provider.dart';
 import 'package:taste_log/providers/theme_provider.dart';
 import 'package:taste_log/services/storage_service.dart';
 import 'package:taste_log/widgets/image_picker_widget.dart';
+import 'package:uuid/uuid.dart';
 
 class AddRecipePage extends StatefulWidget {
   final Recipe? recipe;
@@ -37,8 +39,10 @@ class _AddRecipePageState extends State<AddRecipePage> {
   String? _difficulty;
   List<String> _selectedTags = [];
   List<String> _steps = [];
+  Map<int, List<String>> _stepImages = {};
   int? _deletedStepIndex;
   String? _deletedStepContent;
+  List<String>? _deletedStepImages;
   int? _cookingTime;
 
   @override
@@ -65,6 +69,9 @@ class _AddRecipePageState extends State<AddRecipePage> {
             .split('\n')
             .where((s) => s.trim().isNotEmpty)
             .toList();
+      }
+      for (final stepImage in widget.recipe!.stepImages) {
+        _stepImages.putIfAbsent(stepImage.stepIndex, () => []).add(stepImage.imagePath);
       }
     }
 
@@ -513,35 +520,94 @@ class _AddRecipePageState extends State<AddRecipePage> {
   }
 
   Widget _buildTagsSection(BuildContext context) {
-    final provider = Provider.of<RecipeProvider>(context, listen: false);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '标签',
-          style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w500),
-        ),
-        SizedBox(height: 8.h),
-        Wrap(
-          spacing: 8.w,
-          runSpacing: 4.h,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            ...provider.tags.map((tag) => _buildTagChip(tag.name)),
-            _buildAddTagInput(),
+            Text(
+              '标签',
+              style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w500),
+            ),
+            TextButton.icon(
+              onPressed: _showTagSelector,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('选择标签'),
+            ),
           ],
         ),
+        if (_selectedTags.isNotEmpty) ...[
+          SizedBox(height: 8.h),
+          Wrap(
+            spacing: 8.w,
+            runSpacing: 8.h,
+            children: _selectedTags.map((tagName) {
+              return _buildSelectedTagChip(tagName);
+            }).toList(),
+          ),
+        ],
       ],
     );
   }
 
-  Widget _buildTagChip(String tagName) {
-    final isSelected = _selectedTags.contains(tagName);
+  Widget _buildSelectedTagChip(String tagName) {
+    final themeProvider = context.watch<ThemeProvider>();
+    final isDark = themeProvider.isDarkMode;
 
-    return FilterChip(
-      label: Text(tagName),
-      selected: isSelected,
-      onSelected: (selected) => _toggleTag(tagName),
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+      decoration: BoxDecoration(
+        color: ThemeProvider.primaryColor.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(
+          color: ThemeProvider.primaryColor.withOpacity(0.3),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            tagName,
+            style: TextStyle(
+              fontSize: 13.sp,
+              color: ThemeProvider.primaryColor,
+            ),
+          ),
+          SizedBox(width: 4.w),
+          GestureDetector(
+            onTap: () => _toggleTag(tagName),
+            child: Container(
+              padding: EdgeInsets.all(2.r),
+              decoration: BoxDecoration(
+                color: ThemeProvider.primaryColor.withOpacity(0.2),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.close,
+                size: 14.sp,
+                color: ThemeProvider.primaryColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showTagSelector() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _TagSelectorSheet(
+        selectedTags: _selectedTags,
+        onTagsChanged: (tags) {
+          setState(() {
+            _selectedTags = tags;
+          });
+        },
+      ),
     );
   }
 
@@ -553,39 +619,6 @@ class _AddRecipePageState extends State<AddRecipePage> {
         _selectedTags.add(tagName);
       }
     });
-  }
-
-  Widget _buildAddTagInput() {
-    return Container(
-      height: 32.h,
-      child: TextFormField(
-        controller: _tagController,
-        decoration: InputDecoration(
-          hintText: '添加新标签',
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(20.r),
-          ),
-          contentPadding: EdgeInsets.symmetric(horizontal: 12.w),
-          isDense: true,
-          suffixIcon: IconButton(
-            icon: Icon(Icons.add),
-            onPressed: _addNewTag,
-            iconSize: 18.sp,
-          ),
-        ),
-        onFieldSubmitted: (_) => _addNewTag(),
-      ),
-    );
-  }
-
-  void _addNewTag() {
-    final tagName = _tagController.text.trim();
-    if (tagName.isNotEmpty && !_selectedTags.contains(tagName)) {
-      setState(() {
-        _selectedTags.add(tagName);
-        _tagController.clear();
-      });
-    }
   }
 
   Widget _buildImageSection() {
@@ -665,6 +698,7 @@ class _AddRecipePageState extends State<AddRecipePage> {
     final controller = TextEditingController(text: _steps[index]);
     controller.selection =
         TextSelection.collapsed(offset: controller.text.length);
+    final stepImages = _stepImages[index] ?? [];
 
     return Dismissible(
       key: Key('step_$index'),
@@ -672,8 +706,16 @@ class _AddRecipePageState extends State<AddRecipePage> {
       onDismissed: (direction) {
         _deletedStepIndex = index;
         _deletedStepContent = _steps[index];
+        _deletedStepImages = _stepImages[index];
         setState(() {
           _steps.removeAt(index);
+          _stepImages.remove(index);
+          final newStepImages = <int, List<String>>{};
+          for (final entry in _stepImages.entries) {
+            final newIndex = entry.key > index ? entry.key - 1 : entry.key;
+            newStepImages[newIndex] = entry.value;
+          }
+          _stepImages = newStepImages;
           if (_steps.isEmpty) {
             _steps.add('');
           }
@@ -688,6 +730,9 @@ class _AddRecipePageState extends State<AddRecipePage> {
                 if (_deletedStepIndex != null && _deletedStepContent != null) {
                   setState(() {
                     _steps.insert(_deletedStepIndex!, _deletedStepContent!);
+                    if (_deletedStepImages != null && _deletedStepImages!.isNotEmpty) {
+                      _stepImages[_deletedStepIndex!] = _deletedStepImages!;
+                    }
                   });
                 }
               },
@@ -704,34 +749,130 @@ class _AddRecipePageState extends State<AddRecipePage> {
       ),
       child: Padding(
         padding: EdgeInsets.only(bottom: 12.h),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 28.w,
-              height: 28.w,
-              decoration: BoxDecoration(
-                color: ThemeProvider.primaryColor.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(8.r),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '${index + 1}',
-                style: TextStyle(
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.bold,
-                  color: ThemeProvider.primaryColor,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 28.w,
+                  height: 28.w,
+                  decoration: BoxDecoration(
+                    color: ThemeProvider.primaryColor.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(8.r),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '${index + 1}',
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.bold,
+                      color: ThemeProvider.primaryColor,
+                    ),
+                  ),
+                ),
+                SizedBox(width: 12.w),
+                Expanded(
+                  child: _buildStepTextField(controller, index),
+                ),
+              ],
+            ),
+            if (stepImages.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.only(left: 40.w, top: 8.h),
+                child: Wrap(
+                  spacing: 8.w,
+                  runSpacing: 8.h,
+                  children: stepImages.asMap().entries.map((entry) {
+                    final imgIndex = entry.key;
+                    final imgPath = entry.value;
+                    return _buildStepImageThumbnail(index, imgIndex, imgPath);
+                  }).toList(),
                 ),
               ),
-            ),
-            SizedBox(width: 12.w),
-            Expanded(
-              child: _buildStepTextField(controller, index),
+            Padding(
+              padding: EdgeInsets.only(left: 40.w, top: 8.h),
+              child: TextButton.icon(
+                onPressed: () => _addStepImage(index),
+                icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+                label: Text(
+                  stepImages.isEmpty ? '添加步骤图片' : '继续添加',
+                  style: TextStyle(fontSize: 12.sp),
+                ),
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 4.h),
+                ),
+              ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildStepImageThumbnail(int stepIndex, int imgIndex, String imgPath) {
+    return Stack(
+      children: [
+        Container(
+          width: 60.w,
+          height: 60.w,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8.r),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(7.r),
+            child: Image.file(
+              File(imgPath),
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                color: Colors.grey.shade200,
+                child: Icon(Icons.broken_image, color: Colors.grey.shade400),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: -4,
+          right: -4,
+          child: GestureDetector(
+            onTap: () {
+              setState(() {
+                _stepImages[stepIndex]?.removeAt(imgIndex);
+                if (_stepImages[stepIndex]?.isEmpty ?? false) {
+                  _stepImages.remove(stepIndex);
+                }
+              });
+            },
+            child: Container(
+              width: 18.w,
+              height: 18.w,
+              decoration: BoxDecoration(
+                color: Colors.red,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1),
+              ),
+              child: Icon(Icons.close, size: 12.sp, color: Colors.white),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _addStepImage(int stepIndex) async {
+    final picker = ImagePicker();
+    final pickedFiles = await picker.pickMultiImage();
+
+    if (pickedFiles.isNotEmpty) {
+      for (final file in pickedFiles) {
+        final savedPath = await StorageService.instance.saveImage(File(file.path));
+        setState(() {
+          _stepImages.putIfAbsent(stepIndex, () => []).add(savedPath);
+        });
+      }
+    }
   }
 
   Widget _buildStepTextField(TextEditingController controller, int index) {
@@ -852,6 +993,16 @@ class _AddRecipePageState extends State<AddRecipePage> {
     final actualTime = _status == RecipeStatus.completed ? _cookingTime : null;
     final estimatedTime = _status == RecipeStatus.pending ? _cookingTime : null;
 
+    final stepImagesList = <StepImage>[];
+    for (final entry in _stepImages.entries) {
+      for (final imagePath in entry.value) {
+        stepImagesList.add(StepImage(
+          stepIndex: entry.key,
+          imagePath: imagePath,
+        ));
+      }
+    }
+
     if (_isEditing) {
       final updatedRecipe = widget.recipe!.copyWith(
         name: name,
@@ -866,6 +1017,7 @@ class _AddRecipePageState extends State<AddRecipePage> {
         difficulty: (_difficulty?.isEmpty ?? true) ? null : _difficulty,
         actualTime: actualTime,
         estimatedTime: estimatedTime,
+        stepImages: stepImagesList,
       );
       await context.read<RecipeProvider>().updateRecipe(updatedRecipe);
     } else {
@@ -882,11 +1034,348 @@ class _AddRecipePageState extends State<AddRecipePage> {
             difficulty: (_difficulty?.isEmpty ?? true) ? null : _difficulty,
             actualTime: actualTime,
             estimatedTime: estimatedTime,
+            stepImages: stepImagesList,
           );
     }
 
     if (mounted) {
       Navigator.pop(context);
     }
+  }
+}
+
+class _TagSelectorSheet extends StatefulWidget {
+  final List<String> selectedTags;
+  final Function(List<String>) onTagsChanged;
+
+  const _TagSelectorSheet({
+    required this.selectedTags,
+    required this.onTagsChanged,
+  });
+
+  @override
+  State<_TagSelectorSheet> createState() => _TagSelectorSheetState();
+}
+
+class _TagSelectorSheetState extends State<_TagSelectorSheet> {
+  late List<String> _localSelectedTags;
+  final TextEditingController _newTagController = TextEditingController();
+  String? _expandedCategory;
+  String _selectedCategoryForNewTag = '其他';
+
+  @override
+  void initState() {
+    super.initState();
+    _localSelectedTags = List.from(widget.selectedTags);
+    _initDefaultCategory();
+  }
+
+  void _initDefaultCategory() {
+    final categoryBox = StorageService.instance.tagCategoryBox;
+    final categories = categoryBox.values.toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    if (categories.isNotEmpty) {
+      _selectedCategoryForNewTag = categories.first.name;
+    }
+  }
+
+  @override
+  void dispose() {
+    _newTagController.dispose();
+    super.dispose();
+  }
+
+  void _toggleTag(String tagName) {
+    setState(() {
+      if (_localSelectedTags.contains(tagName)) {
+        _localSelectedTags.remove(tagName);
+      } else {
+        _localSelectedTags.add(tagName);
+      }
+    });
+    widget.onTagsChanged(List.from(_localSelectedTags));
+  }
+
+  Future<void> _addNewTag() async {
+    final name = _newTagController.text.trim();
+    if (name.isEmpty) return;
+
+    if (_localSelectedTags.contains(name)) {
+      _newTagController.clear();
+      return;
+    }
+
+    final provider = Provider.of<RecipeProvider>(context, listen: false);
+    final existingTag = provider.tags.where((t) => t.name == name).firstOrNull;
+
+    if (existingTag != null) {
+      _toggleTag(name);
+    } else {
+      final tagBox = StorageService.instance.tagBox;
+      final newTag = Tag(
+        id: const Uuid().v4(),
+        name: name,
+        category: _selectedCategoryForNewTag,
+      );
+      await tagBox.put(newTag.id, newTag);
+      await provider.loadRecipes();
+      _toggleTag(name);
+    }
+
+    _newTagController.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final themeProvider = context.watch<ThemeProvider>();
+    final isDark = themeProvider.isDarkMode;
+    final provider = context.watch<RecipeProvider>();
+    final tags = provider.tags;
+
+    final categoryBox = StorageService.instance.tagCategoryBox;
+    final categories = categoryBox.values.toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+
+    final groupedTags = <String, List<dynamic>>{};
+    for (final tag in tags) {
+      groupedTags.putIfAbsent(tag.category, () => []).add(tag);
+    }
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.7,
+      decoration: BoxDecoration(
+        color: isDark ? ThemeProvider.darkSurface : ThemeProvider.lightSurface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            margin: EdgeInsets.only(top: 12.h),
+            width: 40.w,
+            height: 4.h,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade400,
+              borderRadius: BorderRadius.circular(2.r),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.all(16.r),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '选择标签',
+                  style: TextStyle(
+                    fontSize: 18.sp,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : const Color(0xFF333333),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('完成'),
+                ),
+              ],
+            ),
+          ),
+          if (_localSelectedTags.isNotEmpty) ...[
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              height: 50.h,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _localSelectedTags.length,
+                itemBuilder: (context, index) {
+                  final tagName = _localSelectedTags[index];
+                  return Container(
+                    margin: EdgeInsets.only(right: 8.w),
+                    padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+                    decoration: BoxDecoration(
+                      color: ThemeProvider.primaryColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(16.r),
+                      border: Border.all(
+                        color: ThemeProvider.primaryColor.withOpacity(0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          tagName,
+                          style: TextStyle(
+                            fontSize: 13.sp,
+                            color: ThemeProvider.primaryColor,
+                          ),
+                        ),
+                        SizedBox(width: 4.w),
+                        GestureDetector(
+                          onTap: () => _toggleTag(tagName),
+                          child: Icon(
+                            Icons.close,
+                            size: 16.sp,
+                            color: ThemeProvider.primaryColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            Divider(height: 24.h),
+          ],
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.w),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _newTagController,
+                        decoration: InputDecoration(
+                          hintText: '添加新标签',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12.r),
+                          ),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12.w,
+                            vertical: 10.h,
+                          ),
+                          isDense: true,
+                        ),
+                        onSubmitted: (_) => _addNewTag(),
+                      ),
+                    ),
+                    SizedBox(width: 8.w),
+                    IconButton(
+                      onPressed: _addNewTag,
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 8.h),
+                Row(
+                  children: [
+                    Text(
+                      '分类：',
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      ),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: _buildCategoryChips(isDark),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: 12.h),
+          Expanded(
+            child: ListView.builder(
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              itemCount: categories.length,
+              itemBuilder: (context, index) {
+                final category = categories[index];
+                final categoryTags = groupedTags[category.name] ?? [];
+                final isExpanded = _expandedCategory == category.name;
+
+                return Column(
+                  children: [
+                    ListTile(
+                      dense: true,
+                      title: Text(
+                        category.name,
+                        style: TextStyle(
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.white : const Color(0xFF333333),
+                        ),
+                      ),
+                      trailing: Icon(
+                        isExpanded ? Icons.expand_less : Icons.expand_more,
+                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      ),
+                      onTap: () {
+                        setState(() {
+                          _expandedCategory = isExpanded ? null : category.name;
+                        });
+                      },
+                    ),
+                    if (isExpanded && categoryTags.isNotEmpty)
+                      Padding(
+                        padding: EdgeInsets.only(left: 16.w, right: 16.w, bottom: 8.h),
+                        child: Wrap(
+                          spacing: 8.w,
+                          runSpacing: 8.h,
+                          children: categoryTags.map((tag) {
+                            final isSelected = _localSelectedTags.contains(tag.name);
+                            return FilterChip(
+                              label: Text(tag.name),
+                              selected: isSelected,
+                              onSelected: (_) => _toggleTag(tag.name),
+                              selectedColor: ThemeProvider.primaryColor.withOpacity(0.2),
+                              checkmarkColor: ThemeProvider.primaryColor,
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildCategoryChips(bool isDark) {
+    final categoryBox = StorageService.instance.tagCategoryBox;
+    final categories = categoryBox.values.toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+
+    return categories.map((category) {
+      final isSelected = _selectedCategoryForNewTag == category.name;
+      return Padding(
+        padding: EdgeInsets.only(right: 8.w),
+        child: GestureDetector(
+          onTap: () {
+            setState(() {
+              _selectedCategoryForNewTag = category.name;
+            });
+          },
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? ThemeProvider.primaryColor.withOpacity(0.15)
+                  : (isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.05)),
+              borderRadius: BorderRadius.circular(16.r),
+              border: isSelected
+                  ? Border.all(color: ThemeProvider.primaryColor.withOpacity(0.5))
+                  : null,
+            ),
+            child: Text(
+              category.name,
+              style: TextStyle(
+                fontSize: 12.sp,
+                color: isSelected
+                    ? ThemeProvider.primaryColor
+                    : (isDark ? Colors.grey.shade300 : Colors.grey.shade700),
+              ),
+            ),
+          ),
+        ),
+      );
+    }).toList();
   }
 }

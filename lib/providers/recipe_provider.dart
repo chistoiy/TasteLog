@@ -100,12 +100,7 @@ class RecipeProvider extends ChangeNotifier {
     _recipes.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
     final tagBox = StorageService.instance.tagBox;
-    final tags = tagBox.values.toList().cast<Tag>();
-    for (final tag in tags) {
-      if (!_tags.any((t) => t.id == tag.id)) {
-        _tags.add(tag);
-      }
-    }
+    _tags = tagBox.values.toList().cast<Tag>();
     _tags.sort((a, b) => b.usageCount.compareTo(a.usageCount));
 
     _isLoading = false;
@@ -161,6 +156,7 @@ class RecipeProvider extends ChangeNotifier {
     int coverIndex = 0,
     int? actualTime,
     int? estimatedTime,
+    List<StepImage>? stepImages,
   }) async {
     final recipe = Recipe(
       id: const Uuid().v4(),
@@ -177,6 +173,7 @@ class RecipeProvider extends ChangeNotifier {
       coverIndex: coverIndex,
       actualTime: actualTime,
       estimatedTime: estimatedTime,
+      stepImages: stepImages,
     );
 
     final box = StorageService.instance.recipeBox;

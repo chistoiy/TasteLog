@@ -6,12 +6,15 @@ enum FontSize { small, medium, large }
 class ThemeProvider extends ChangeNotifier {
   static const String _themeModeKey = 'theme_mode';
   static const String _fontSizeKey = 'font_size';
+  static const String _showTimerFloatKey = 'show_timer_float';
 
   ThemeMode _themeMode = ThemeMode.system;
   FontSize _fontSize = FontSize.medium;
+  bool _showTimerFloat = true;
 
   ThemeMode get themeMode => _themeMode;
   FontSize get fontSize => _fontSize;
+  bool get showTimerFloat => _showTimerFloat;
 
   static const Color primaryColor = Color(0xFFFF8C42);
   static const Color lightBackground = Color(0xFFE8E8E8);
@@ -347,6 +350,11 @@ class ThemeProvider extends ChangeNotifier {
         orElse: () => FontSize.medium,
       );
     }
+
+    final showTimerFloat = box.get(_showTimerFloatKey);
+    if (showTimerFloat != null) {
+      _showTimerFloat = showTimerFloat as bool;
+    }
     notifyListeners();
   }
 
@@ -361,6 +369,13 @@ class ThemeProvider extends ChangeNotifier {
     _fontSize = size;
     final box = StorageService.instance.settingsBox;
     await box.put(_fontSizeKey, size.toString());
+    notifyListeners();
+  }
+
+  Future<void> setShowTimerFloat(bool show) async {
+    _showTimerFloat = show;
+    final box = StorageService.instance.settingsBox;
+    await box.put(_showTimerFloatKey, show);
     notifyListeners();
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:taste_log/providers/theme_provider.dart';
+import 'package:taste_log/providers/timer_provider.dart';
 
 class TimerPage extends StatefulWidget {
   final int? presetMinutes;
@@ -14,79 +15,17 @@ class TimerPage extends StatefulWidget {
 }
 
 class _TimerPageState extends State<TimerPage> {
-  Timer? _timer;
-  int _remainingSeconds = 0;
-  bool _isRunning = false;
-
   @override
   void initState() {
     super.initState();
     if (widget.presetMinutes != null) {
-      _remainingSeconds = widget.presetMinutes! * 60;
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void startTimerWithSeconds(int seconds, String label) {
-    if (seconds <= 0) return;
-
-    _timer?.cancel();
-    setState(() {
-      _remainingSeconds = seconds;
-      _isRunning = true;
-    });
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      setState(() {
-        _remainingSeconds--;
-        if (_remainingSeconds <= 0) {
-          _isRunning = false;
-          _showTimerComplete(label);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final provider = context.read<TimerProvider>();
+        if (!provider.isActive) {
+          provider.startTimer(widget.presetMinutes!, '烹饪');
         }
       });
-    });
-  }
-
-  void startTimer(int minutes, String label) {
-    startTimerWithSeconds(minutes * 60, label);
-  }
-
-  void pauseTimer() {
-    _timer?.cancel();
-    setState(() {
-      _isRunning = false;
-    });
-  }
-
-  void resumeTimer() {
-    if (!_isRunning && _remainingSeconds > 0) {
-      setState(() {
-        _isRunning = true;
-      });
-      _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (!mounted) return;
-        setState(() {
-          _remainingSeconds--;
-          if (_remainingSeconds <= 0) {
-            _isRunning = false;
-            _showTimerComplete('烹饪');
-          }
-        });
-      });
     }
-  }
-
-  void resetTimer() {
-    _timer?.cancel();
-    setState(() {
-      _remainingSeconds = 0;
-      _isRunning = false;
-    });
   }
 
   void _showTimerComplete(String label) {
@@ -120,6 +59,7 @@ class _TimerPageState extends State<TimerPage> {
   @override
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
+    final timerProvider = context.watch<TimerProvider>();
     final isDark = themeProvider.isDarkMode;
 
     return Scaffold(
@@ -142,17 +82,48 @@ class _TimerPageState extends State<TimerPage> {
                     ? themeProvider.neumorphismDarkShadow
                     : themeProvider.neumorphismLightShadow,
               ),
-              child: Center(
-                child: Text(
-                  _remainingSeconds > 0
-                      ? _formatTime(_remainingSeconds)
-                      : '00:00',
-                  style: TextStyle(
-                    fontSize: 48.sp,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : const Color(0xFF333333),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    width: 200.w,
+                    height: 200.w,
+                    child: CircularProgressIndicator(
+                      value: timerProvider.isActive ? timerProvider.progress : 0,
+                      strokeWidth: 8.w,
+                      backgroundColor: isDark
+                          ? Colors.grey.shade700
+                          : Colors.grey.shade300,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                          ThemeProvider.primaryColor),
+                    ),
                   ),
-                ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        timerProvider.isActive
+                            ? _formatTime(timerProvider.remainingSeconds)
+                            : '00:00',
+                        style: TextStyle(
+                          fontSize: 48.sp,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white : const Color(0xFF333333),
+                        ),
+                      ),
+                      if (timerProvider.timerName != null)
+                        Text(
+                          timerProvider.timerName!,
+                          style: TextStyle(
+                            fontSize: 14.sp,
+                            color: isDark
+                                ? Colors.grey.shade400
+                                : Colors.grey.shade600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ),
             ),
             SizedBox(height: 32.h),
@@ -160,12 +131,12 @@ class _TimerPageState extends State<TimerPage> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _buildControlButton(
-                  icon: _isRunning ? Icons.pause : Icons.play_arrow,
-                  label: _isRunning ? '暂停' : '开始',
-                  onPressed: _isRunning
-                      ? pauseTimer
-                      : (_remainingSeconds > 0
-                          ? resumeTimer
+                  icon: timerProvider.isRunning ? Icons.pause : Icons.play_arrow,
+                  label: timerProvider.isRunning ? '暂停' : '开始',
+                  onPressed: timerProvider.isRunning
+                      ? () => timerProvider.pauseTimer()
+                      : (timerProvider.isActive
+                          ? () => timerProvider.resumeTimer()
                           : _showTimePickerDialog),
                   enabled: true,
                   isDark: isDark,
@@ -174,14 +145,14 @@ class _TimerPageState extends State<TimerPage> {
                 _buildControlButton(
                   icon: Icons.refresh,
                   label: '重置',
-                  onPressed: resetTimer,
-                  enabled: _remainingSeconds > 0 || _isRunning,
+                  onPressed: () => timerProvider.cancelTimer(),
+                  enabled: timerProvider.isActive,
                   isDark: isDark,
                 ),
               ],
             ),
             SizedBox(height: 32.h),
-            _buildQuickTimerButtons(isDark),
+            _buildQuickTimerButtons(isDark, timerProvider),
           ],
         ),
       ),
@@ -236,7 +207,7 @@ class _TimerPageState extends State<TimerPage> {
     );
   }
 
-  Widget _buildQuickTimerButtons(bool isDark) {
+  Widget _buildQuickTimerButtons(bool isDark, TimerProvider timerProvider) {
     final themeProvider = context.watch<ThemeProvider>();
 
     return Wrap(
@@ -245,7 +216,7 @@ class _TimerPageState extends State<TimerPage> {
       children: [5, 10, 15, 20, 30].map((minutes) {
         return GestureDetector(
           onTap: () {
-            startTimer(minutes, '烹饪');
+            timerProvider.startTimer(minutes, '烹饪');
           },
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
@@ -424,7 +395,10 @@ class _TimerPageState extends State<TimerPage> {
                             onTap: () {
                               Navigator.pop(dialogContext);
                               if (totalSeconds > 0) {
-                                startTimerWithSeconds(totalSeconds, '烹饪');
+                                context.read<TimerProvider>().startTimerWithSeconds(
+                                  totalSeconds,
+                                  '烹饪',
+                                );
                               }
                             },
                             child: Container(

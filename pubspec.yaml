@@ -1,7 +1,7 @@
 name: taste_log
 description: 味记·TasteLog - 极简个人美食记录工具
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -22,6 +22,8 @@ dependencies:
   file_picker: ^8.0.0
   archive: ^3.4.0
   gal: ^2.2.0
+  share_plus: ^7.2.1
+  permission_handler: ^11.0.1
 
 dev_dependencies:
   flutter_test:

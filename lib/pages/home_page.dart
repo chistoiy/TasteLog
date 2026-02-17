@@ -52,6 +52,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void toggleTag(String tag) {
+    Provider.of<RecipeProvider>(context, listen: false).toggleSelectedTag(tag);
     setState(() {
       if (_selectedTags.contains(tag)) {
         _selectedTags.remove(tag);
@@ -59,6 +60,205 @@ class _HomePageState extends State<HomePage> {
         _selectedTags.add(tag);
       }
     });
+  }
+
+  Widget _buildMoreTagsButton(List<dynamic> allTags) {
+    final themeProvider = context.watch<ThemeProvider>();
+    final isDark = themeProvider.isDarkMode;
+
+    return GestureDetector(
+      onTap: () => _showAllTagsDialog(allTags),
+      child: Container(
+        margin: EdgeInsets.only(left: 8.w),
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+        decoration: BoxDecoration(
+          color: isDark ? ThemeProvider.darkSurface : ThemeProvider.lightSurface,
+          borderRadius: BorderRadius.circular(20.r),
+          boxShadow: isDark
+              ? themeProvider.neumorphismDarkShadow
+              : themeProvider.neumorphismLightShadow,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '更多',
+              style: TextStyle(
+                fontSize: 12.sp,
+                color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+              ),
+            ),
+            SizedBox(width: 4.w),
+            Icon(
+              Icons.expand_more,
+              size: 16.sp,
+              color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showAllTagsDialog(List<dynamic> allTags) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        final themeProvider = context.watch<ThemeProvider>();
+        final isDark = themeProvider.isDarkMode;
+
+        return Container(
+          height: MediaQuery.of(context).size.height * 0.6,
+          decoration: BoxDecoration(
+            color: isDark ? ThemeProvider.darkSurface : ThemeProvider.lightSurface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+          ),
+          child: Column(
+            children: [
+              Container(
+                margin: EdgeInsets.only(top: 12.h),
+                width: 40.w,
+                height: 4.h,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(2.r),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.all(16.r),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '全部标签 (${allTags.length})',
+                      style: TextStyle(
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : const Color(0xFF333333),
+                      ),
+                    ),
+                    if (_selectedTags.isNotEmpty)
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _selectedTags.clear();
+                          });
+                          Provider.of<RecipeProvider>(context, listen: false)
+                              .clearTagFilter();
+                          Navigator.pop(context);
+                        },
+                        child: const Text('清除筛选'),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: GridView.builder(
+                  padding: EdgeInsets.all(16.r),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 8.h,
+                    crossAxisSpacing: 8.w,
+                    childAspectRatio: 2.5,
+                  ),
+                  itemCount: allTags.length,
+                  itemBuilder: (context, index) {
+                    final tag = allTags[index];
+                    final isSelected = _selectedTags.contains(tag.name);
+
+                    return GestureDetector(
+                      onTap: () {
+                        toggleTag(tag.name);
+                        Navigator.pop(context);
+                      },
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? ThemeProvider.primaryColor.withOpacity(0.2)
+                              : (isDark
+                                  ? ThemeProvider.darkSurface
+                                  : ThemeProvider.lightSurface),
+                          borderRadius: BorderRadius.circular(12.r),
+                          border: isSelected
+                              ? Border.all(color: ThemeProvider.primaryColor)
+                              : null,
+                          boxShadow: !isSelected
+                              ? (isDark
+                                  ? themeProvider.neumorphismDarkShadow
+                                  : themeProvider.neumorphismLightShadow)
+                              : null,
+                        ),
+                        child: Text(
+                          tag.name,
+                          style: TextStyle(
+                            fontSize: 13.sp,
+                            color: isSelected
+                                ? ThemeProvider.primaryColor
+                                : (isDark ? Colors.white : const Color(0xFF333333)),
+                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSelectedTagsBar(bool isDark) {
+    return Container(
+      height: 36.h,
+      margin: EdgeInsets.only(top: 8.h),
+      child: ListView.builder(
+        padding: EdgeInsets.symmetric(horizontal: 16.w),
+        scrollDirection: Axis.horizontal,
+        itemCount: _selectedTags.length,
+        itemBuilder: (context, index) {
+          final tagName = _selectedTags[index];
+          return Container(
+            margin: EdgeInsets.only(right: 8.w),
+            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+            decoration: BoxDecoration(
+              color: ThemeProvider.primaryColor.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(16.r),
+              border: Border.all(
+                color: ThemeProvider.primaryColor.withOpacity(0.3),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  tagName,
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    color: ThemeProvider.primaryColor,
+                  ),
+                ),
+                SizedBox(width: 4.w),
+                GestureDetector(
+                  onTap: () => toggleTag(tagName),
+                  child: Icon(
+                    Icons.close,
+                    size: 14.sp,
+                    color: ThemeProvider.primaryColor,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _showSortDialog(bool isDark, ThemeProvider themeProvider) {
@@ -398,22 +598,35 @@ class _HomePageState extends State<HomePage> {
               builder: (context, provider, child) {
                 final tags = provider.tags;
                 if (tags.isEmpty) return const SizedBox.shrink();
-                return SizedBox(
-                  height: 40,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    scrollDirection: Axis.horizontal,
-                    controller: _scrollController,
-                    itemCount: tags.length,
-                    itemBuilder: (context, index) {
-                      final tag = tags[index];
-                      return _NeumorphicChip(
-                        label: tag.name,
-                        isSelected: _selectedTags.contains(tag.name),
-                        onTap: () => toggleTag(tag.name),
-                      );
-                    },
-                  ),
+
+                final displayTags = tags.length > 10 ? tags.sublist(0, 10) : tags;
+                final hasMore = tags.length > 10;
+
+                return Column(
+                  children: [
+                    SizedBox(
+                      height: 40,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        scrollDirection: Axis.horizontal,
+                        controller: _scrollController,
+                        itemCount: displayTags.length + (hasMore ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (hasMore && index == displayTags.length) {
+                            return _buildMoreTagsButton(tags);
+                          }
+                          final tag = displayTags[index];
+                          return _NeumorphicChip(
+                            label: tag.name,
+                            isSelected: _selectedTags.contains(tag.name),
+                            onTap: () => toggleTag(tag.name),
+                          );
+                        },
+                      ),
+                    ),
+                    if (_selectedTags.isNotEmpty)
+                      _buildSelectedTagsBar(isDark),
+                  ],
                 );
               },
             ),
@@ -518,6 +731,7 @@ class _HomePageState extends State<HomePage> {
       itemBuilder: (context, index) {
         final recipe = recipes[index];
         return GestureDetector(
+          onTap: () => _navigateToDetail(recipe.id),
           onLongPress: () => _showRecipeOptions(recipe),
           child: Dismissible(
             key: Key(recipe.id),
@@ -569,102 +783,170 @@ class _HomePageState extends State<HomePage> {
       itemBuilder: (context, index) {
         final recipe = recipes[index];
         return GestureDetector(
-          onLongPress: () => _showRecipeOptions(recipe),
-          child: Dismissible(
-            key: Key(recipe.id),
-            direction: DismissDirection.endToStart,
-            confirmDismiss: (direction) async {
-              _addCookingRecord(recipe);
-              return false;
-            },
-            background: Container(
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.only(right: 20),
-              margin: EdgeInsets.only(bottom: 12.h),
-              decoration: BoxDecoration(
-                color: ThemeProvider.primaryColor,
-                borderRadius: BorderRadius.circular(16.r),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.replay, color: Colors.white),
-                  SizedBox(height: 4.h),
-                  Text(
-                    '再次制作',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12.sp,
-                    ),
-                  ),
-                ],
-              ),
+          onTap: () => _navigateToDetail(recipe.id),
+          onLongPress: () => _showDeleteDialog(recipe),
+          child: Container(
+            margin: EdgeInsets.only(bottom: 12.h),
+            padding: EdgeInsets.all(16.r),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? ThemeProvider.darkSurface
+                  : ThemeProvider.lightSurface,
+              borderRadius: BorderRadius.circular(16.r),
+              boxShadow: isDark
+                  ? themeProvider.neumorphismDarkShadow
+                  : themeProvider.neumorphismLightShadow,
             ),
-            child: Container(
-              margin: EdgeInsets.only(bottom: 12.h),
-              padding: EdgeInsets.all(16.r),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? ThemeProvider.darkSurface
-                    : ThemeProvider.lightSurface,
-                borderRadius: BorderRadius.circular(16.r),
-                boxShadow: isDark
-                    ? themeProvider.neumorphismDarkShadow
-                    : themeProvider.neumorphismLightShadow,
-              ),
-              child: Row(
-                children: [
-                  _buildListCoverImage(recipe, isDark),
-                  SizedBox(width: 16.w),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                recipe.name,
-                                style: TextStyle(
-                                  fontSize: 16.sp,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? Colors.white
-                                      : const Color(0xFF333333),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+            child: Row(
+              children: [
+                _buildListCoverImage(recipe, isDark),
+                SizedBox(width: 16.w),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              recipe.name,
+                              style: TextStyle(
+                                fontSize: 16.sp,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF333333),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 8.w,
+                              vertical: 4.h,
+                            ),
+                            decoration: BoxDecoration(
+                              color: recipe.status == RecipeStatus.completed
+                                  ? Colors.green
+                                  : Colors.grey,
+                              borderRadius: BorderRadius.circular(12.r),
+                            ),
+                            child: Text(
+                              recipe.status == RecipeStatus.completed
+                                  ? '已完成'
+                                  : '待完成',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.sp,
                               ),
                             ),
-                            Container(
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 8.h),
+                      if (recipe.tags.isNotEmpty)
+                        Wrap(
+                          spacing: 4.w,
+                          children: recipe.tags.take(3).map((tag) {
+                            return Container(
                               padding: EdgeInsets.symmetric(
-                                horizontal: 8.w,
-                                vertical: 4.h,
+                                horizontal: 6.w,
+                                vertical: 2.h,
                               ),
                               decoration: BoxDecoration(
-                                color: recipe.status == RecipeStatus.completed
-                                    ? Colors.green
-                                    : Colors.grey,
-                                borderRadius: BorderRadius.circular(12.r),
+                                color: isDark
+                                    ? ThemeProvider.darkSurface
+                                    : ThemeProvider.lightSurface,
+                                borderRadius: BorderRadius.circular(8.r),
+                                boxShadow: isDark
+                                    ? [
+                                        BoxShadow(
+                                          color:
+                                              Colors.black.withOpacity(0.3),
+                                          offset: const Offset(1, 1),
+                                          blurRadius: 3,
+                                        ),
+                                        BoxShadow(
+                                          color:
+                                              Colors.white.withOpacity(0.05),
+                                          offset: const Offset(-1, -1),
+                                          blurRadius: 3,
+                                        ),
+                                      ]
+                                    : [
+                                        BoxShadow(
+                                          color:
+                                              Colors.black.withOpacity(0.1),
+                                          offset: const Offset(1, 1),
+                                          blurRadius: 3,
+                                        ),
+                                        BoxShadow(
+                                          color:
+                                              Colors.white.withOpacity(0.8),
+                                          offset: const Offset(-1, -1),
+                                          blurRadius: 3,
+                                        ),
+                                      ],
                               ),
                               child: Text(
-                                recipe.status == RecipeStatus.completed
-                                    ? '已完成'
-                                    : '待完成',
+                                tag,
                                 style: TextStyle(
-                                  color: Colors.white,
                                   fontSize: 10.sp,
+                                  color: isDark
+                                      ? Colors.grey.shade300
+                                      : Colors.grey.shade700,
                                 ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      SizedBox(height: 8.h),
+                      Row(
+                        children: [
+                          if (recipe.cookingTime != null) ...[
+                            Icon(
+                              Icons.timer_outlined,
+                              size: 14.sp,
+                              color: isDark
+                                  ? Colors.grey.shade400
+                                  : Colors.grey.shade600,
+                            ),
+                            SizedBox(width: 4.w),
+                            Text(
+                              '${recipe.cookingTime}分钟',
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                color: isDark
+                                    ? Colors.grey.shade400
+                                    : Colors.grey.shade600,
+                              ),
+                            ),
+                            SizedBox(width: 12.w),
+                          ],
+                          if (recipe.date != null) ...[
+                            Icon(
+                              Icons.calendar_today,
+                              size: 14.sp,
+                              color:
+                                  isDark ? Colors.grey.shade400 : Colors.grey,
+                            ),
+                            SizedBox(width: 4.w),
+                            Text(
+                              _formatDate(recipe.date!),
+                              style: TextStyle(
+                                fontSize: 12.sp,
+                                color: isDark
+                                    ? Colors.grey.shade400
+                                    : Colors.grey,
                               ),
                             ),
                           ],
-                        ),
-                        SizedBox(height: 8.h),
-                        if (recipe.tags.isNotEmpty)
-                          Wrap(
-                            spacing: 4.w,
-                            children: recipe.tags.take(3).map((tag) {
-                              return Container(
+                          const Spacer(),
+                          if (recipe.cookingCount > 0)
+                            GestureDetector(
+                              onTap: () => _navigateToCookingRecords(recipe),
+                              child: Container(
                                 padding: EdgeInsets.symmetric(
                                   horizontal: 6.w,
                                   vertical: 2.h,
@@ -677,117 +959,56 @@ class _HomePageState extends State<HomePage> {
                                   boxShadow: isDark
                                       ? [
                                           BoxShadow(
-                                            color:
-                                                Colors.black.withOpacity(0.3),
+                                            color: Colors.black.withOpacity(0.3),
                                             offset: const Offset(1, 1),
                                             blurRadius: 3,
                                           ),
                                           BoxShadow(
-                                            color:
-                                                Colors.white.withOpacity(0.05),
+                                            color: Colors.white.withOpacity(0.05),
                                             offset: const Offset(-1, -1),
                                             blurRadius: 3,
                                           ),
                                         ]
                                       : [
                                           BoxShadow(
-                                            color:
-                                                Colors.black.withOpacity(0.1),
+                                            color: Colors.black.withOpacity(0.1),
                                             offset: const Offset(1, 1),
                                             blurRadius: 3,
                                           ),
                                           BoxShadow(
-                                            color:
-                                                Colors.white.withOpacity(0.8),
+                                            color: Colors.white.withOpacity(0.8),
                                             offset: const Offset(-1, -1),
                                             blurRadius: 3,
                                           ),
                                         ],
                                 ),
-                                child: Text(
-                                  tag,
-                                  style: TextStyle(
-                                    fontSize: 10.sp,
-                                    color: isDark
-                                        ? Colors.grey.shade300
-                                        : Colors.grey.shade700,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        SizedBox(height: 8.h),
-                        Row(
-                          children: [
-                            if (recipe.cookingTime != null) ...[
-                              Icon(
-                                Icons.timer_outlined,
-                                size: 14.sp,
-                                color: isDark
-                                    ? Colors.grey.shade400
-                                    : Colors.grey.shade600,
-                              ),
-                              SizedBox(width: 4.w),
-                              Text(
-                                '${recipe.cookingTime}分钟',
-                                style: TextStyle(
-                                  fontSize: 12.sp,
-                                  color: isDark
-                                      ? Colors.grey.shade400
-                                      : Colors.grey.shade600,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.restaurant_menu,
+                                      size: 10.sp,
+                                      color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                                    ),
+                                    SizedBox(width: 2.w),
+                                    Text(
+                                      '做${recipe.cookingCount}次',
+                                      style: TextStyle(
+                                        fontSize: 10.sp,
+                                        color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              SizedBox(width: 12.w),
-                            ],
-                            if (recipe.date != null) ...[
-                              Icon(
-                                Icons.calendar_today,
-                                size: 14.sp,
-                                color:
-                                    isDark ? Colors.grey.shade400 : Colors.grey,
-                              ),
-                              SizedBox(width: 4.w),
-                              Text(
-                                _formatDate(recipe.date!),
-                                style: TextStyle(
-                                  fontSize: 12.sp,
-                                  color: isDark
-                                      ? Colors.grey.shade400
-                                      : Colors.grey,
-                                ),
-                              ),
-                              SizedBox(width: 12.w),
-                            ],
-                            if (recipe.cookingCount > 0) ...[
-                              Icon(
-                                Icons.replay,
-                                size: 14.sp,
-                                color: isDark
-                                    ? Colors.grey.shade400
-                                    : Colors.grey.shade600,
-                              ),
-                              SizedBox(width: 4.w),
-                              Text(
-                                '做${recipe.cookingCount}次',
-                                style: TextStyle(
-                                  fontSize: 12.sp,
-                                  color: isDark
-                                      ? Colors.grey.shade400
-                                      : Colors.grey.shade600,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
-                  Icon(
-                    Icons.chevron_right,
-                    color: isDark ? Colors.grey.shade500 : Colors.grey.shade400,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );
@@ -847,13 +1068,16 @@ class _HomePageState extends State<HomePage> {
     await context.read<RecipeProvider>().updateRecipe(updatedRecipe);
 
     if (mounted) {
+      final isFirstCooking = recipe.cookingRecords.isEmpty;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('已记录「${recipe.name}」再次制作'),
+          content: Text(isFirstCooking
+              ? '已记录「${recipe.name}」第一次制作'
+              : '已记录「${recipe.name}」再次制作'),
           duration: const Duration(seconds: 1),
           action: SnackBarAction(
             label: '编辑',
-            onPressed: () => _showCookingRecordDialog(recipe, record),
+            onPressed: () => _showCookingRecordDialog(updatedRecipe, record),
           ),
         ),
       );
@@ -971,7 +1195,9 @@ class _HomePageState extends State<HomePage> {
                                   .read<RecipeProvider>()
                                   .updateRecipe(recipe);
                             }
-                            if (context.mounted) Navigator.pop(context);
+                            if (context.mounted) {
+                              Navigator.pop(context);
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: isDark
@@ -1040,6 +1266,51 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ],
+    );
+  }
+
+  void _showDeleteDialog(Recipe recipe) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        final themeProvider = context.watch<ThemeProvider>();
+        final isDark = themeProvider.isDarkMode;
+        return Container(
+          margin: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark
+                ? ThemeProvider.darkSurface
+                : ThemeProvider.lightSurface,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: isDark
+                ? themeProvider.neumorphismDarkShadow
+                : themeProvider.neumorphismLightShadow,
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.delete, color: Colors.red),
+                  ),
+                  title: const Text('删除菜品'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _confirmDelete(recipe);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1189,22 +1460,40 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class CookingRecordsPage extends StatelessWidget {
+class CookingRecordsPage extends StatefulWidget {
   final Recipe recipe;
 
   const CookingRecordsPage({super.key, required this.recipe});
 
   @override
+  State<CookingRecordsPage> createState() => _CookingRecordsPageState();
+}
+
+class _CookingRecordsPageState extends State<CookingRecordsPage> {
+  late List<CookingRecord> _records;
+
+  @override
+  void initState() {
+    super.initState();
+    _records = widget.recipe.cookingRecords.reversed.toList();
+  }
+
+  void _refreshRecords() {
+    setState(() {
+      _records = widget.recipe.cookingRecords.reversed.toList();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
     final isDark = themeProvider.isDarkMode;
-    final records = recipe.cookingRecords.reversed.toList();
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('${recipe.name} - 制作记录'),
+        title: Text('${widget.recipe.name} - 制作记录'),
       ),
-      body: records.isEmpty
+      body: _records.isEmpty
           ? Center(
               child: Text(
                 '暂无制作记录',
@@ -1216,144 +1505,245 @@ class CookingRecordsPage extends StatelessWidget {
             )
           : ListView.builder(
               padding: EdgeInsets.all(16.r),
-              itemCount: records.length,
+              itemCount: _records.length,
               itemBuilder: (context, index) {
-                final record = records[index];
-                return Container(
-                  margin: EdgeInsets.only(bottom: 12.h),
-                  padding: EdgeInsets.all(16.r),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? ThemeProvider.darkSurface
-                        : ThemeProvider.lightSurface,
-                    borderRadius: BorderRadius.circular(16.r),
-                    boxShadow: isDark
-                        ? themeProvider.neumorphismDarkShadow
-                        : themeProvider.neumorphismLightShadow,
+                final record = _records[index];
+                return Dismissible(
+                  key: Key(record.id),
+                  direction: DismissDirection.endToStart,
+                  confirmDismiss: (direction) async {
+                    return await _confirmDelete(context, record);
+                  },
+                  onDismissed: (direction) {},
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 20),
+                    margin: EdgeInsets.only(bottom: 12.h),
+                    decoration: BoxDecoration(
+                      color: Colors.red,
+                      borderRadius: BorderRadius.circular(16.r),
+                    ),
+                    child: const Icon(Icons.delete, color: Colors.white),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48.w,
-                        height: 48.w,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? ThemeProvider.darkSurface
-                              : ThemeProvider.lightSurface,
-                          shape: BoxShape.circle,
-                          boxShadow: isDark
-                              ? [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.3),
-                                    offset: const Offset(2, 2),
-                                    blurRadius: 4,
-                                  ),
-                                  BoxShadow(
-                                    color: Colors.white.withOpacity(0.05),
-                                    offset: const Offset(-2, -2),
-                                    blurRadius: 4,
-                                  ),
-                                ]
-                              : [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.15),
-                                    offset: const Offset(2, 2),
-                                    blurRadius: 4,
-                                  ),
-                                  BoxShadow(
-                                    color: Colors.white.withOpacity(0.9),
-                                    offset: const Offset(-2, -2),
-                                    blurRadius: 4,
-                                  ),
-                                ],
-                        ),
-                        child: Center(
-                          child: Text(
-                            '${records.length - index}',
-                            style: TextStyle(
-                              fontSize: 18.sp,
-                              fontWeight: FontWeight.bold,
-                              color: isDark
-                                  ? Colors.grey.shade300
-                                  : Colors.grey.shade700,
-                            ),
-                          ),
-                        ),
+                  child: GestureDetector(
+                    onTap: () => _editRecord(context, record),
+                    child: Container(
+                      margin: EdgeInsets.only(bottom: 12.h),
+                      padding: EdgeInsets.all(16.r),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? ThemeProvider.darkSurface
+                            : ThemeProvider.lightSurface,
+                        borderRadius: BorderRadius.circular(16.r),
+                        boxShadow: isDark
+                            ? themeProvider.neumorphismDarkShadow
+                            : themeProvider.neumorphismLightShadow,
                       ),
-                      SizedBox(width: 16.w),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${record.cookedAt.year}-${record.cookedAt.month.toString().padLeft(2, '0')}-${record.cookedAt.day.toString().padLeft(2, '0')}',
-                              style: TextStyle(
-                                fontSize: 16.sp,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF333333),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 48.w,
+                            height: 48.w,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? ThemeProvider.darkSurface
+                                  : ThemeProvider.lightSurface,
+                              shape: BoxShape.circle,
+                              boxShadow: isDark
+                                  ? [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.3),
+                                        offset: const Offset(2, 2),
+                                        blurRadius: 4,
+                                      ),
+                                      BoxShadow(
+                                        color: Colors.white.withOpacity(0.05),
+                                        offset: const Offset(-2, -2),
+                                        blurRadius: 4,
+                                      ),
+                                    ]
+                                  : [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.15),
+                                        offset: const Offset(2, 2),
+                                        blurRadius: 4,
+                                      ),
+                                      BoxShadow(
+                                        color: Colors.white.withOpacity(0.9),
+                                        offset: const Offset(-2, -2),
+                                        blurRadius: 4,
+                                      ),
+                                    ],
+                            ),
+                            child: Center(
+                              child: Text(
+                                '${_records.length - index}',
+                                style: TextStyle(
+                                  fontSize: 18.sp,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark
+                                      ? Colors.grey.shade300
+                                      : Colors.grey.shade700,
+                                ),
                               ),
                             ),
-                            SizedBox(height: 4.h),
-                            Row(
+                          ),
+                          SizedBox(width: 16.w),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (record.actualTime != null) ...[
-                                  Icon(
-                                    Icons.timer_outlined,
-                                    size: 14.sp,
+                                Text(
+                                  '${record.cookedAt.year}-${record.cookedAt.month.toString().padLeft(2, '0')}-${record.cookedAt.day.toString().padLeft(2, '0')}',
+                                  style: TextStyle(
+                                    fontSize: 16.sp,
+                                    fontWeight: FontWeight.w600,
                                     color: isDark
-                                        ? Colors.grey.shade400
-                                        : Colors.grey.shade600,
+                                        ? Colors.white
+                                        : const Color(0xFF333333),
                                   ),
-                                  SizedBox(width: 4.w),
-                                  Text(
-                                    '${record.actualTime}分钟',
-                                    style: TextStyle(
-                                      fontSize: 12.sp,
-                                      color: isDark
-                                          ? Colors.grey.shade400
-                                          : Colors.grey.shade600,
-                                    ),
-                                  ),
-                                ],
-                                if (record.notes != null &&
-                                    record.notes!.isNotEmpty) ...[
-                                  SizedBox(width: 12.w),
-                                  Expanded(
-                                    child: Text(
-                                      record.notes!,
-                                      style: TextStyle(
-                                        fontSize: 12.sp,
+                                ),
+                                SizedBox(height: 4.h),
+                                Row(
+                                  children: [
+                                    if (record.actualTime != null) ...[
+                                      Icon(
+                                        Icons.timer_outlined,
+                                        size: 14.sp,
                                         color: isDark
                                             ? Colors.grey.shade400
                                             : Colors.grey.shade600,
                                       ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
+                                      SizedBox(width: 4.w),
+                                      Text(
+                                        '${record.actualTime}分钟',
+                                        style: TextStyle(
+                                          fontSize: 12.sp,
+                                          color: isDark
+                                              ? Colors.grey.shade400
+                                              : Colors.grey.shade600,
+                                        ),
+                                      ),
+                                    ],
+                                    if (record.notes != null &&
+                                        record.notes!.isNotEmpty) ...[
+                                      SizedBox(width: 12.w),
+                                      Expanded(
+                                        child: Text(
+                                          record.notes!,
+                                          style: TextStyle(
+                                            fontSize: 12.sp,
+                                            color: isDark
+                                                ? Colors.grey.shade400
+                                                : Colors.grey.shade600,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ],
                             ),
-                          ],
-                        ),
+                          ),
+                          Icon(
+                            Icons.chevron_right,
+                            color: isDark
+                                ? Colors.grey.shade500
+                                : Colors.grey.shade400,
+                          ),
+                        ],
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.edit, size: 20),
-                        onPressed: () => _editRecord(context, record),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete,
-                            size: 20, color: Colors.red),
-                        onPressed: () => _deleteRecord(context, record),
-                      ),
-                    ],
+                    ),
                   ),
                 );
               },
             ),
     );
+  }
+
+  Future<bool?> _confirmDelete(BuildContext context, CookingRecord record) async {
+    final themeProvider = context.watch<ThemeProvider>();
+    final isDark = themeProvider.isDarkMode;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          padding: EdgeInsets.all(24.r),
+          decoration: BoxDecoration(
+            color: isDark
+                ? ThemeProvider.darkSurface
+                : ThemeProvider.lightSurface,
+            borderRadius: BorderRadius.circular(24.r),
+            boxShadow: isDark
+                ? themeProvider.neumorphismDarkShadow
+                : themeProvider.neumorphismLightShadow,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.warning_amber_rounded,
+                size: 48.sp,
+                color: Colors.red,
+              ),
+              SizedBox(height: 16.h),
+              Text(
+                '删除制作记录',
+                style: TextStyle(
+                  fontSize: 18.sp,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : const Color(0xFF333333),
+                ),
+              ),
+              SizedBox(height: 8.h),
+              Text(
+                '确定要删除这条制作记录吗？',
+                style: TextStyle(
+                  fontSize: 14.sp,
+                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                ),
+              ),
+              SizedBox(height: 24.h),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('取消'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () async {
+                      widget.recipe.cookingRecords.removeWhere((r) => r.id == record.id);
+                      await context.read<RecipeProvider>().updateRecipe(widget.recipe);
+                      if (context.mounted) {
+                        Navigator.pop(context, true);
+                        _refreshRecords();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('制作记录已删除'),
+                            duration: Duration(seconds: 1),
+                          ),
+                        );
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                    ),
+                    child: const Text('删除'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return confirmed;
   }
 
   void _editRecord(BuildContext context, CookingRecord record) {
@@ -1492,7 +1882,7 @@ class CookingRecordsPage extends StatelessWidget {
                         SizedBox(width: 16.w),
                         ElevatedButton(
                           onPressed: () async {
-                            final index = recipe.cookingRecords
+                            final index = widget.recipe.cookingRecords
                                 .indexWhere((r) => r.id == record.id);
                             if (index != -1) {
                               final updatedRecord = record.copyWith(
@@ -1504,12 +1894,15 @@ class CookingRecordsPage extends StatelessWidget {
                                     ? notesController.text
                                     : null,
                               );
-                              recipe.cookingRecords[index] = updatedRecord;
+                              widget.recipe.cookingRecords[index] = updatedRecord;
                               await context
                                   .read<RecipeProvider>()
-                                  .updateRecipe(recipe);
+                                  .updateRecipe(widget.recipe);
                             }
-                            if (context.mounted) Navigator.pop(context);
+                            if (context.mounted) {
+                              Navigator.pop(context);
+                              _refreshRecords();
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: isDark
@@ -1533,88 +1926,6 @@ class CookingRecordsPage extends StatelessWidget {
               ),
             );
           },
-        );
-      },
-    );
-  }
-
-  void _deleteRecord(BuildContext context, CookingRecord record) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        final themeProvider = context.watch<ThemeProvider>();
-        final isDark = themeProvider.isDarkMode;
-
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          child: Container(
-            padding: EdgeInsets.all(24.r),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? ThemeProvider.darkSurface
-                  : ThemeProvider.lightSurface,
-              borderRadius: BorderRadius.circular(24.r),
-              boxShadow: isDark
-                  ? themeProvider.neumorphismDarkShadow
-                  : themeProvider.neumorphismLightShadow,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.warning_amber_rounded,
-                  size: 48.sp,
-                  color: Colors.red,
-                ),
-                SizedBox(height: 16.h),
-                Text(
-                  '删除制作记录',
-                  style: TextStyle(
-                    fontSize: 18.sp,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF333333),
-                  ),
-                ),
-                SizedBox(height: 8.h),
-                Text(
-                  '确定要删除这条制作记录吗？',
-                  style: TextStyle(
-                    fontSize: 14.sp,
-                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                  ),
-                ),
-                SizedBox(height: 24.h),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('取消'),
-                    ),
-                    ElevatedButton(
-                      onPressed: () async {
-                        recipe.cookingRecords
-                            .removeWhere((r) => r.id == record.id);
-                        await context
-                            .read<RecipeProvider>()
-                            .updateRecipe(recipe);
-                        if (context.mounted) {
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('制作记录已删除')),
-                          );
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                      ),
-                      child: const Text('删除'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
         );
       },
     );
@@ -1744,10 +2055,11 @@ class _NeumorphicFAB extends StatelessWidget {
     return GestureDetector(
       onTap: onPressed,
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 14.h),
+        width: 56.w,
+        height: 56.w,
         decoration: BoxDecoration(
           color: ThemeProvider.primaryColor,
-          borderRadius: BorderRadius.circular(25.r),
+          shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
               color: ThemeProvider.primaryColor.withOpacity(0.4),
@@ -1756,21 +2068,7 @@ class _NeumorphicFAB extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: Colors.white, size: 20.sp),
-            SizedBox(width: 8.w),
-            Text(
-              label,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
+        child: Icon(icon, color: Colors.white, size: 24.sp),
       ),
     );
   }
